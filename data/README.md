@@ -1,0 +1,59 @@
+# Evidence files
+
+(C) 2026 Luc Dion, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+These are the reports as the test programs wrote them on real CoCo 3s, one file per revision. Only the line endings were changed. The programs print some words in French.
+
+## Timer (`timer/`), November 5-6, 2026
+
+| File | Content |
+|---|---|
+| `M5_V0.5` (1986 only) | Restart position against HS, for several values of N |
+| `M5_V0.6` | Exact threshold; `$FF95` alone; `STD $FF94` |
+| `M5_V0.7`, `M5_V0.8` | Restarting a running timer; 279 ns clock; write order |
+| `M5_V0.9`, `M5_V0.10` | Writing zero to a running timer |
+
+How to read a line such as `Z001 F0 -56 Z0 -97:#180`:
+
+- `F` or `S`: fast (1.79 MHz) or slow (0.89 MHz) CPU, followed by the timer value.
+- `-56`: when the write happens, in CPU cycles from the HS edge.
+- `Z0`: which variant of the write is tested.
+- `-97:`: first read position. Then come runs of results: `#` = flag seen, `.` = flag not seen, each with its count.
+
+The 1987 files also say "GIME 1986 TIMER" in the title. That is the program's name, not the machine.
+
+## Interrupts (`interrupts/`), November 17, 2026
+
+| File | Content |
+|---|---|
+| `M18` | VBORD level by line (`V1`, `V2`) and HBORD level by cycle (`H1`, `H2`). The first part is a table of instruction timings. |
+| `M20` | Uses the field sync interrupt of the PIA. Is an interrupt lost when `$FF02` is read close to the edge? 1 = taken, 0 = lost |
+| `M21` | Same interrupt. `X`: number of instructions run before the interrupt is taken, for each edge position. Taken at the first instruction end at least 2 cycles after the edge. |
+
+`M20` and `M21` are byte-for-byte identical on the two revisions. They were run separately on each machine.
+
+## Frame and line (`frame/`), November 5-7, 2026
+
+| File | Content |
+|---|---|
+| `M1_V0.6` | General survey. `T049`: sync edges and timer flags over ten frames |
+| `M2` | Phase between sync signals. `K` includes a fixed code offset, so only compare one machine with the other |
+| `M7` | `L` = lines per frame, `V` = line where VBORD is seen, for each mode |
+
+## Row step (`row-step/`), December 16-18, 2026
+
+Row start addresses read from photos of a real 1986 (`pis_*`, `pil_*`) and a real 1987 (`pis87_*`, `pil87_*`). `S` is the address of each row, modulo 2048 bytes. The other columns are quality figures of the photo decoder. The top rows are read poorly, so the comparison uses rows 57 to 89. The 1987 photos have more misread rows, which cancel out on the next row, so the script checks lasting shifts there. Run `python rowstep.py` to repeat both comparisons.
+
+The screens for 160/128, 160/32 and 80/64 bytes are not included: their photos decode less reliably, and the model does not explain them.
+
+## Photos (`../photos/`)
+
+Resized, without camera metadata.
+
+| File | Content |
+|---|---|
+| `ff9d_*` | Start address written at a given time after FS (November 15) |
+| `row20_1987_1986` | 20-byte rows: each row starts 16 bytes after the last (November 8) |
+| `lpf10_1987_spacetime` | Lines per field = 10: one screen column from each video frame, side by side. The picture scrolls through all of RAM and repeats (November 8) |
+| `row40_cres11_*` | 40-byte rows, with colour depth 11 in the middle (December 22) |
+| `gimetort_*` | Seven timing tests on one screen (December 14) |
