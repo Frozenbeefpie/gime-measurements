@@ -1,6 +1,6 @@
 # Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips
 
-**Luc Dion** - version 1.0, December 22, 2026 - (C) 2026 Luc Dion
+**Luc Dion** - version 1.0, December 22, 2026 - (C) 2026 Luc Dion - DOI: [10.5281/zenodo.25545155](https://doi.org/10.5281/zenodo.25545155)
 
 Since November 4, 2026, I have been measuring the CoCo 3's GIME from the outside: I run test programs on working machines and record what the chip does. The goal is a model of both revisions, 1986 and 1987, accurate enough for an emulator or an FPGA. This note gives the rules that are solid today. It also compares them with the logic now being read from the 1986 die by the [gime-die](https://github.com/brazilofmux/gime-die) project.
 
@@ -148,4 +148,4 @@ I searched public references for earlier work, but not exhaustively. If somethin
 
 The equations translated from gime-die keep their own MIT License: see [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
-Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", 2026, CC BY 4.0.*
+Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.0, 2026, https://doi.org/10.5281/zenodo.25545155, CC BY 4.0.*
