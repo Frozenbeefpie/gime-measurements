@@ -46,6 +46,22 @@ Row start addresses read from photos of a real 1986 (`pis_*`, `pil_*`) and a rea
 
 The screens for 160/128, 160/32 and 80/64 bytes are not included: their photos decode less reliably, and the model does not explain them.
 
+## Speed switch (`speed/`), December 14, 2026
+
+`M33`: the CPU wakes on HS, runs a sequence, waits `d` cycles and looks for HBORD. `RA` and `RB` are the first `d` where it is seen, in two passes. `D8` = write `$FFD8`, `D9` = write `$FFD9`, `N` = NOP, `B` = BRN, which delays the sequence by an odd number of cycles. Compare `V00` with the other lines, modulo 114.
+
+## Memory mapping (`memory/`), December 12, 2026
+
+`M26`: `R00` = register reads. `M01` to `M04` = is the new page used by the next instruction (`Y`), slow and fast. `M08` = block numbers after a write, showing the 128K wrap. `M10` = loops per frame after each speed register (999 = slow, 1998 = fast).
+
+## Keyboard (`keyboard/`), December 11, 2026
+
+`M23`: value of `$FF92` (`02` = keyboard flag). `K04` = key still held one frame later. `K06` = first reads after a column change, at low (`L`) and high (`R`) speed. `K07`, `K08` = number of IRQ and FIRQ taken while a key is held.
+
+## Composite output (`composite/`), December 22, 2026
+
+Oscilloscope screens, 1X probe, 20 MHz limit. `staircase` = palette 0, 16, 32, 48 across the line; `sync` = horizontal sync. The levels in the note come from the traces, not from the scope's automatic figures.
+
 ## Photos (`../photos/`)
 
 Resized, without camera metadata.
@@ -57,3 +73,8 @@ Resized, without camera metadata.
 | `lpf10_1987_spacetime` | Lines per field = 10: one screen column from each video frame, side by side. The picture scrolls through all of RAM and repeats (November 8) |
 | `row40_cres11_*` | 40-byte rows, with colour depth 11 in the middle (December 22) |
 | `gimetort_*` | Seven timing tests on one screen (December 14) |
+| `row32_1986_1987` | 32-byte rows starting 24 bytes into the screen (December 22) |
+| `ff9e_text32_1986_1987` | `$FF9E` in 32-column text (December 22) |
+| `text_border_1986_1987` | Border colour in 32-column text (December 11) |
+| `ff9c_vdg_graphics_1986_1987` | `$FF9C` in CoCo 1/2 graphics (December 11) |
+| `ff9c_text32_1986_1987` | `$FF9C` in 32-column text (November 16) |

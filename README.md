@@ -1,6 +1,6 @@
 # Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips
 
-**Luc Dion** - version 1.0, December 22, 2026 - (C) 2026 Luc Dion - DOI: [10.5281/zenodo.25545155](https://doi.org/10.5281/zenodo.25545155)
+**Luc Dion** - version 1.1, December 23, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
 
 Since November 4, 2026, I have been measuring the CoCo 3's GIME from the outside: I run test programs on working machines and record what the chip does. The goal is a model of both revisions, 1986 and 1987, accurate enough for an emulator or an FPGA. This note gives the rules that are solid today. It also compares them with the logic now being read from the 1986 die by the [gime-die](https://github.com/brazilofmux/gime-die) project.
 
@@ -14,7 +14,12 @@ The two approaches complete each other. A die shows why a chip behaves as it doe
 - **The 1986 chip has a row-step fault** when `$FF99` changes late in a line. The 1987 chip doesn't have it. The adder read from the die explains most of it.
 - **Several readings of the 1986 die agree with measurements on real chips,** some made weeks earlier.
 
+- **New in 1.1: two row-address faults, one per chip.** The 1986 loses a carry in 40-byte rows; the 1987 adds a false one in 32-byte rows. Both were predicted from the die and seen on real machines.
+- **New in 1.1:** composite video levels and sync width of both chips, the cost of a CPU speed switch, the keyboard interrupt, and `$FF9C` / `$FF9E` in CoCo 1/2 modes.
+
 The raw reports and a few photos are in this repository: see [`data/README.md`](data/README.md).
+
+**Changes since version 1.0:** sections 7 to 11 are new. Three points are corrected: the timer table (section 1), the remark on the frame length (section 6), and `$FF9C` in CoCo 1/2 graphics, which does **not** differ between the two chips (section 9).
 
 ## Method
 
@@ -34,7 +39,9 @@ One mechanism explains the difference. The counter can have a **reload pending**
 |---|---|---|
 | Counter expires | Flag set, reload stays pending: period N+2 | Flag set, reload at once: period N+1 |
 | Write to `$FF94` while a reload is pending | Reload stays pending | Pending reload is cancelled |
-| `$FF95` then `$FF94`, normal case | First expiry after N+2 | First expiry after N+1 |
+| `$FF95` then `$FF94`, timer stopped | First expiry after N+2 | First expiry after N+1 |
+| `$FF94` alone, timer running, no reload pending | First expiry after N+1, then N+2 | N+1 |
+| `$FF95` alone, timer stopped at 0 | Starts the timer: first expiry after N+2 | Starts the timer: first expiry after N+2 |
 | Same, but an HS edge falls between the two writes | First expiry after N+1 | N+1 |
 | `STD $FF94` (high byte first), timer stopped | N+2 | N+2 |
 | Write 0 to a running timer, 0.89 MHz | Flag at the next HS | Flag at once |
@@ -122,15 +129,106 @@ The equations are gime-die's; the measurements, the zone's timing and the compar
 
 The effect of lines-per-field 10 was described long ago by John Kowalski, who called it "zero/infinite lines". What I add is the free-running address: on a 512K machine with 16 bytes per line, the picture repeats every 2.09 s (2.08 s calculated).
 
-**One possible disagreement:** in the die reading, the frame ends at line 261 (60 Hz) or 312 (50 Hz). As I read it, counting line 0, that makes 262 and 313 lines. I measure 263 and 314.
+**Frame length, settled.** Version 1.0 noted that the die reading gave 262 and 313 lines where I measure 263 and 314. The [gime-die findings](https://github.com/brazilofmux/gime-die/blob/main/FINDINGS.md) have since been corrected: line 0 lasts two lines, which gives 263 and 314.
 
 Two of my test programs, GIMETST1 and GIMETORT, were shared with a limited audience in December 2026, and I showed demos on Facebook and YouTube. Of the five behaviours in the table above, they touch only one: GIMETST1 shows the VBORD delay in 225-line mode. The other four are not in either program.
+
+Results that came after version 1.0, on real 1986 and 1987 machines:
+
+| Behaviour | Die | Measured, December 11 to 22 |
+|---|---|---|
+| 32-byte rows, screen start 24 bytes past a multiple of 32 | 1987 only: one row in 8 jumps 256 bytes too far | Same, 24 rows out of 24 (section 8) |
+| `$FF9E` bits 7-6 in 32-column text | Ignored | Same, both chips (section 9) |
+| Text border colour from `$FF22` | Coloured when bit 6 = 1 and bit 5 = 0 | Same, both chips (section 9) |
+| Horizontal sync width | 10 counts on the 1986 (5.59 us) | 5.59 us; the 1987 gives 5.03 us, 9 counts (section 11) |
+| Composite levels | Three outputs weighted 4 : 2 : 1 | 3.9 : 2.2 : 1 and 3.5 : 2.3 : 1 (section 11) |
+
+## 7. Reading registers, speed and memory mapping
+
+**Unused registers.** On the 1986, `$FF90`-`$FF9F` and `$FF80`-`$FF8F` read `$00` (`$FF92` and `$FF93` return the interrupt flags). On my 1987 machines they return what is left on the data bus, `$1B` in my test, except `$FF92` and `$FF93`. The leftover value depends on the program and the machine, so only the `$00` is worth relying on.
+
+**CPU speed.** Only `$FFD8` (slow) and `$FFD9` (fast) change it. Writing `$FFD6` or `$FFD7` has no effect on speed. Going to slow and back costs 0 or 1 fast cycle more than the instruction times alone, depending on which half of the slow clock the write falls in. The same code placed an odd number of cycles later gives the other result. In my runs the 1986 and the 1987 were opposite: where one added a cycle, the other didn't. Two runs on each machine gave the same numbers. In other tests a 1987 powered up with its slow clock in either of two phases, so this difference may come from power-up rather than from the chip revision.
+
+**Memory mapping.** A write to `$FFA0`-`$FFAF`, or a task change in `$FF91`, applies from the next instruction fetch, at both speeds, even when the code remaps its own page. The 1986 used here has 128K: its block numbers wrap modulo 16. The 1987 used here has 512K and shows 64 separate blocks.
+
+## 8. Row lengths
+
+Bytes per row for `$FF99` bits 4-2 are 16, 20, 32, 40, 64, 80, 128 and 160, with these exceptions:
+
+- **20-byte rows** show 20 bytes, but each row starts 16 bytes after the last (both chips).
+- **40-byte rows, 1986 only:** a row whose address has bits 7 to 3 equal to 11011 is followed by a step of 40 - 256 bytes.
+- **32-byte rows, 1987 only:** the same address pattern is followed by a step of 32 + 256 bytes. It needs a screen that starts 24 bytes past a multiple of 32 (`$FF9E` bits 1-0 = 3), so ordinary screens never show it.
+- **16 colours in 16- or 20-byte rows:** each byte fills only the left half of its space; the right half is dark (both chips).
+
+The 40-byte and 32-byte faults are the same defect seen from both sides. gime-die found that the 1987 has one more gate to repair the 40-byte carry, and predicted that this gate would misfire in 32-byte rows. First letter of each text row in that test: 1986 `AABBBCCDDDEEFFFGGHHHIIJJ`, 1987 `AABBBCCGGHHHIIJMNNNOOPPT`.
+
+![32-byte rows starting 24 bytes in: the 1986 is regular, the 1987 jumps at rows 8, 16 and 24](photos/row32_1986_1987.jpg)
+
+**Lines per field "200" gives 199 lines** at 60 Hz, on both chips.
+
+## 9. CoCo 1/2 modes
+
+Everything in this section was the same on both chips.
+
+**Row format follows the SAM bits, not `$FF22`.** In graphics, the three SAM V bits alone set the bytes per row (16, 32, 16, 32, 16, 32 for V = 1 to 6) and the lines per row (3, 3, 2, 2, 1, 1). `$FF22` chooses the colours. I checked this with matched pairs for V = 1 to 6, and with mismatched pairs for V = 0 (32 bytes, 3 lines) and V = 6. V = 7 is not tested.
+
+**`$FF9C` changes the height of every row.** Each row starts counting at line (`$FF9C` + 1) modulo 16. BASIC sets `$0F`, so rows normally start at 0. In text, a row ends after line 11, or after line 15 if it started past 11; lines 12 to 15 are blank ([photos](photos/ff9c_text32_1986_1987.jpg)).
+
+| `$FF9C` | 32-column text | Graphics, 3 lines per row | Graphics, 2 lines per row |
+|---|---|---|---|
+| `$0F` | 12 lines | 3 | 2 |
+| `$0B` | 4 | 3 | 2 |
+| `$07` | 4 | not tested | not tested |
+| `$03` | 8 | not tested | not tested |
+| `$01` | not tested | 1 | 2 |
+| `$00` | 11 | 2 | 1 |
+
+In graphics these values fit the end-of-row logic read from the 1986 die: a 3-line row ends as soon as bit 1 of its line counter is set, a 2-line row as soon as bit 0 is set.
+
+**Correction:** version 1.0 said that `$FF9C` in CoCo 1/2 graphics differs between the chips. It doesn't, as far as these photos show. With shorter rows the picture runs past the end of the page, and my test had not filled the memory there. The part that differed was leftover memory, not the chip.
+
+![Row height against FF9C in CoCo 1/2 graphics](photos/ff9c_vdg_graphics_1986_1987.jpg)
+
+**Other registers in 32-column text:**
+
+- `$FF9E`: bits 7-6 are ignored. Writing 1 moves the screen by 8 bytes, 32 by 256 bytes ([photos](photos/ff9e_text32_1986_1987.jpg)).
+- `$FF99` lines per field and the 50 Hz bit still act: 225 lines, and 314 lines per frame.
+- `$FF9A` is ignored. The border is black, except when `$FF22` bit 6 = 1 and bit 5 = 0: then it is green, or orange with bit 3 set ([photos](photos/text_border_1986_1987.jpg)).
+
+## 10. Keyboard interrupt (EI1)
+
+Same on both chips:
+
+- The flag is set by an **edge**, not a level: a key held down gives one interrupt, and after the flag is read it stays clear.
+- It is **immediate**: the first read of `$FF92` after a key line goes low already shows it, at both speeds. The change can come from a finger or from selecting a different column in `$FF02` while the key is down.
+- Enabling EI1 while a key is held sets the flag at once, the same rule as in section 2.
+- The flag was also set on release. That may be the key bouncing, so I don't conclude.
+
+Daniel Spears published the edge behaviour on a 1987 on December 13 ([gime-data](https://github.com/coco-workshop/gime-data)). My tests are from December 11 and also cover the 1986.
+
+## 11. Composite video output
+
+Measured on December 22 at the composite jack of one 1986 and one 1987 machine, with a Siglent SDS804X HD oscilloscope and nothing else connected. This is after the motherboard's video amplifier, so a difference between the machines may come from the board and not the GIME.
+
+| | 1986 | 1987 | Die (4 : 2 : 1) |
+|---|---|---|---|
+| Sync below black | 339 mV | 408 mV | 2 steps |
+| Colour 0 to 16 | 151 mV | 177 mV | 1 step |
+| Colour 16 to 32 | 243 mV | 203 mV | 2 steps |
+| Colour 32 to 48 | 326 mV | 389 mV | 2 steps |
+| Weights | 3.9 : 2.2 : 1 | 3.5 : 2.3 : 1 | 4 : 2 : 1 |
+| End of picture to start of sync | 6.15 us | 6.71 us | |
+| Sync width | 5.59 us | 5.03 us | 5.59 us (1986) |
+| End of picture to end of sync | 11.73 us | 11.74 us | |
+
+Equal weights are excluded on both machines. The 16-to-32 step is smaller than 4 : 2 : 1 predicts, mostly on the 1987; I can't explain it yet. The sync ends at the same moment on both chips: the 1987 simply **starts it one count (0.56 us) later**. Daniel Spears had already published a width of 5.04 us on a 1987.
 
 ## What is not settled
 
 - The two unexplained row-width cases of section 5.
 - The exact shape of the dots left by palette writes in the visible line. The effect itself is known (Kowalski); I see it on both revisions.
-- `$FF9C` in CoCo 1/2 graphics modes, which differs between 1986 and 1987.
+- `$FF9C` in CoCo 1/2 graphics for the values not in the table of section 9.
+- Whether changing the lines per field inside a frame can move the start or the end of the picture. Tests are ready.
 - Frame timing at 50 Hz to the cycle, the serial interrupt (EI2), and behaviour with a 6309.
 
 I searched public references for earlier work, but not exhaustively. If something here was published before, please tell me and I will credit it.
@@ -148,4 +246,4 @@ I searched public references for earlier work, but not exhaustively. If somethin
 
 The equations translated from gime-die keep their own MIT License: see [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
-Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.0, 2026, https://doi.org/10.5281/zenodo.25545155, CC BY 4.0.*
+Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.1, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*
