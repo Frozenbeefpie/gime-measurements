@@ -1,6 +1,6 @@
 # Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips
 
-**Luc Dion** - version 1.2, December 23, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
+**Luc Dion** - version 1.3, December 23, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
 
 Since November 4, 2026, I have been measuring the CoCo 3's GIME from the outside: I run test programs on working machines and record what the chip does. The goal is a model of both revisions, 1986 and 1987, accurate enough for an emulator or an FPGA. This note gives the rules that are solid today. It also compares them with the logic now being read from the 1986 die by the [gime-die](https://github.com/brazilofmux/gime-die) project.
 
@@ -11,14 +11,21 @@ The two approaches complete each other. A die shows why a chip behaves as it doe
 - **The two revisions latch the screen start address at different times.** The 1987 chip takes `$FF9D` about 4 lines after field sync. The 1986 chip waits for the first active line, up to 39 lines later at 60 Hz.
 - **The timer is now described beyond the known "+2 / +1" rule:** pending reloads, write order, writing zero, and restarts close to horizontal sync.
 - **The moment the CPU takes an interrupt is known to the cycle,** and is the same on both machines.
-- **The 1986 chip has a row-step fault** when `$FF99` changes late in a line. The 1987 chip doesn't have it. The adder read from the die explains most of it.
+- **The 1986 chip has a row-step fault** when `$FF99` changes late in a line. The 1987 chip doesn't have it. The adder read from the die explains it when one of the three width bits changes, and one extra rule covers most of the other cases.
 - **Several readings of the 1986 die agree with measurements on real chips,** some made weeks earlier.
 - **Two row-address faults, one per chip.** The 1986 loses a carry in 40-byte rows; the 1987 adds a false one in 32-byte rows. Both were predicted from the die and seen on real machines.
 - Composite video levels and sync width of both chips, the cost of a CPU speed switch, the keyboard interrupt, and `$FF9C` / `$FF9E` in CoCo 1/2 modes.
-- **New in 1.2: a palette mark lasts one full CPU cycle on the 1986 and about 3/4 of a cycle on the 1987** (section 12).
-- **New in 1.2: the picture can start and end on lines the documented settings don't offer**, by changing the lines-per-field bits inside the frame. Both chips do the same (section 13).
+- **A palette mark lasts one full CPU cycle on the 1986 and about 3/4 of a cycle on the 1987** (section 12). The gime-die project has since found why in the gates of both chips.
+- **The picture can start and end on lines the documented settings don't offer**, by changing the lines-per-field bits inside the frame. Both chips do the same (section 13).
 
 The raw reports and a few photos are in this repository: see [`data/README.md`](data/README.md).
+
+**Changes in version 1.3:**
+
+- Section 5: short width pulses, 19 screens on each chip. The mixed pairs that version 1.2 left unexplained follow the adder, and one rule covers most changes between 80 and 40 bytes.
+- Section 12: why the marks differ, and where the extra quarter cycle is.
+- Section 4: the last write taken, to the cycle, for `$FF9D` and `$FF9C`.
+- Section 3: position of HS against the picture, in 14 modes. Smaller additions to sections 1, 2 and 7.
 
 **Changes in version 1.2:** sections 12, 13 and 14 are new. Section 9 now covers all 16 values of `$FF9C` in graphics, SAM V = 7, colour depth and `$FF99` bit 4.
 
@@ -52,6 +59,10 @@ One mechanism explains the difference. The counter can have a **reload pending**
 
 The table is for the HS clock (`$FF91` bit 5 = 0). Changing that bit doesn't restart the timer.
 
+The periods are also N+2 and N+1 with the 279 ns clock (tested with N = 100). Bits 7-4 of `$FF94` are ignored.
+
+Writing 0 to a running timer with the 279 ns clock depends on the write order. On both chips, `$FF95` then `$FF94` sets the flag at once and stops the timer. `$FF94` then `$FF95` gives no flag at once but one later: the first write restarts the count with the old low byte, and that count runs out once. Same result at 16 write times one cycle apart.
+
 ## 2. Interrupts
 
 These rules are the same on both revisions:
@@ -60,6 +71,7 @@ These rules are the same on both revisions:
 - VBORD is a level, not a pulse. In a 192-line, 60 Hz screen it is active from line 235 after FS to line 42 of the next frame.
 - HBORD is active for 55 of the 114 cycles of each line.
 - Reading `$FF92` or `$FF93` returns the flags and clears them. Writing to them keeps flags already set.
+- Turning off the IRQ or FIRQ output (`$FF90` bits 5 and 4) keeps a flag that is already set. The interrupt is taken as soon as the output is turned on again.
 - The 6809 takes an interrupt at the end of the first instruction that finishes **at least 2 cycles after the edge**. `SYNC` wakes 4 cycles after it.
 
 The last rule describes the 6809 more than the GIME. I measured it with the field sync interrupt, which goes through the PIA, and swept it cycle by cycle at both speeds. The 1986 and 1987 reports are byte-for-byte identical.
@@ -67,7 +79,18 @@ The last rule describes the 6809 more than the GIME. I measured it with the fiel
 ## 3. Frame and line
 
 - A frame is **263 lines** at 60 Hz and 314 at 50 Hz. The 1987 sometimes gives 313 at 50 Hz. FS stays low for 4 lines.
-- FS falls 11 cycles later within the line on the 1986 than on the 1987 (measured in 32-column text).
+- **HS moves with the mode.** This is the time from HS to the start of the picture (VBORD), in cycles, as read by a fixed probe:
+
+| Mode | 1986 | 1987 |
+|---|---|---|
+| 320 or 640 dots, 40 or 80 columns | 56 | 53 |
+| Same width, 160 / 80 dots in 16 colours | 55 / 54 | 52 / 51 |
+| 256 dots, 32 or 64 columns, CoCo 1/2 text | 64 | 53 |
+| Same width, 128 / 64 dots in 16 colours | 63 / 62 | 52 / 51 |
+
+The coarse 16-colour modes move it by 1 or 2 cycles on both chips. The 8-cycle step in the narrow modes is only on the 1986. Daniel Spears had already published the change by mode on a 1987, in steps of 140 ns, with FS and VBORD fixed ([gime-data](https://github.com/coco-workshop/gime-data)).
+
+- FS therefore falls 11 cycles later after HS on the 1986 than on the 1987 in the narrow modes, but only 3 cycles later in the wide ones. FS and VBORD keep the same distance on both chips and in every mode tested.
 - VBORD arrives this many lines after FS, on both revisions:
 
 | Lines per field (`$FF99` bits 6-5) | 60 Hz | 50 Hz |
@@ -88,6 +111,15 @@ The last rule describes the 6809 more than the GIME. I measured it with the fiel
 | `$FF98` / `$FF99` colour depth, text/graphics, row width | Within the current line | Same |
 
 On the 1987, the start address and the vertical scroll are therefore taken about 22 to 39 lines apart at 60 Hz. A program that writes both in between gets one in this frame and the other in the next.
+
+**To the cycle.** Last write still taken for the same frame, counted from the moment the CPU wakes from `SYNC` on FS, at 60 Hz with 225 lines:
+
+| Register | 1986 | 1987 |
+|---|---|---|
+| `$FF9D` | 2960 | **452** |
+| `$FF9C` | 2960 | 2961 |
+
+The limits are sharp. A line is 114 cycles, so 2960 is just before line 26, the first active line of that mode.
 
 Each video byte is read again on every line, within about one cycle of being displayed.
 
@@ -111,7 +143,36 @@ The row-step adder published by gime-die explains these numbers. Each address bi
 
 The first column is the real test, because rows with no write before them match trivially. The zone's limits were fitted to these photos. As a check on the wide modes, I fitted them on 4 screens only and predicted 12 others: 57 of 60 rows after a write matched. The mismatches in the first three lines look like photo-reading errors. You can rerun the comparison with [`rowstep.py`](data/row-step/rowstep.py).
 
-The equations are gime-die's; the measurements, the zone's timing and the comparison are mine. Changes between 80 and 40 bytes, as the table shows, and changes between the 5/4 and plain widths (such as 160 to 128) are **not explained yet**.
+**Short pulses (new in 1.3).** Here the other width is set for 4 cycles only, one cycle later on each turn, 32 turns per screen: 19 screens on each chip. On the 1986, each step is replayed from the address read on the photo, and doubtful rows are left out.
+
+On the 1986, the plain adder explains the changes where **one** of the three width bits changes, including the mixed pairs (such as 160 / 128) that version 1.2 called unexplained. Where two or three bits change, it fails if they all change at the same instant. One rule, the same for every screen, repairs most of it:
+
+- `$FF99` bit 2 takes effect just before bits 3 and 4.
+- From 80 to 40 bytes, the row length passes for an instant through 16 bytes, then through no length at all. From 40 to 80 bytes it changes directly.
+
+| Bits that change | Pairs, normal / pulse (bytes) | Bits change at once | With the rule |
+|---|---|---|---|
+| One | 160/80, 80/160, 160/128, 128/160, 80/64, 64/80, 40/32, 40/160 | 140 of 159 | same |
+| Two | 80/40 (2 screens) | 22 of 53 | 49 of 53 |
+| Two | 40/80 (3 screens) | 26 of 56 | 48 of 56 |
+| Two | 160/32 (2 screens), 32/160 | 11 of 79 | 62 of 79 |
+| Two | 128/80, 80/128 | 21 of 38 | 29 of 38 |
+| Three | 64/40 | 2 of 27 | 19 of 27 |
+
+The zone uses only two constants, its start and its end, the same for all 19 screens, once the position of HS in each mode is taken into account (section 3). I found the rule on these same photos, so it still needs an independent check, ideally on the die. The order of the bits and the passing states are deduced from the row addresses; I haven't seen them directly. Some misses are systematic: from address 448 (modulo 1024), a 40-byte row with an 80-byte pulse steps by 544 where the rule gives 160. You can rerun this with [`rowpulse.py`](data/row-step/rowpulse.py).
+
+**On the 1987, the single latch point is fixed against the picture.** Exactly four turns in a row take the pulse's step, which is the length of the pulse. The first one comes at turn 15 with 160- or 128-byte rows, 14 with 80 or 64, and 13 with 40 or 32: the same 1-cycle steps as HS. This is clear on 16 of 19 screens; the other three don't fit clearly enough to tell ([`latch_1987.txt`](data/row-step/latch_1987.txt)). The number on the last row was the predicted one on all nine screens where I checked it.
+
+**The two chips decide at about the same moment.** Counted from the picture, the 1987's latch point and the end of the 1986's zone are within about one cycle of each other.
+
+**Later in the line, a pulse has no lasting effect** on either chip. It only disturbs the line being drawn, and the last row of the screen still has the expected number (three screens on each). In a 256-dot mode, a pulse to a 320-dot width can also start the line early, inside the left border.
+
+![A 4-cycle change from 160 to 80 bytes per row: 1986 on the left, 1987 on the right](photos/width_pulse_1986_1987.jpg)
+
+The equations are gime-die's; the measurements, the zone's timing and the comparison are mine.
+
+![1986: on the left, a 64-byte screen where pulses to 40 bytes start four lines inside the border; on the right, late pulses disturb single lines only](photos/width_pulse_visible_1986.jpg)
+
 
 ## 6. Agreement with the 1986 die
 
@@ -148,9 +209,9 @@ Results that came after version 1.0, on real 1986 and 1987 machines:
 
 ## 7. Reading registers, speed and memory mapping
 
-**Unused registers.** On the 1986, `$FF90`-`$FF9F` and `$FF80`-`$FF8F` read `$00` (`$FF92` and `$FF93` return the interrupt flags). On my 1987 machines they return what is left on the data bus, `$1B` in my test, except `$FF92` and `$FF93`. The leftover value depends on the program and the machine, so only the `$00` is worth relying on.
+**Unused registers.** On the 1986, `$FF90`-`$FF9F`, `$FF80`-`$FF8F` and `$FFC0`-`$FFDF` read `$00` (`$FF92` and `$FF93` return the interrupt flags). On my 1987 machines they return what is left on the data bus, `$1B` in my test, except `$FF92` and `$FF93`. The leftover value depends on the program and the machine, so only the `$00` is worth relying on.
 
-**CPU speed.** Only `$FFD8` (slow) and `$FFD9` (fast) change it. Writing `$FFD6` or `$FFD7` has no effect on speed. Going to slow and back costs 0 or 1 fast cycle more than the instruction times alone, depending on which half of the slow clock the write falls in. The same code placed an odd number of cycles later gives the other result. In my runs the 1986 and the 1987 were opposite: where one added a cycle, the other didn't. Two runs on each machine gave the same numbers. In other tests a 1987 powered up with its slow clock in either of two phases, so this difference may come from power-up rather than from the chip revision.
+**CPU speed.** Only `$FFD8` (slow) and `$FFD9` (fast) change it. Writing `$FFD6` or `$FFD7` has no effect on speed. **Reading** `$FFD8`, `$FFD9`, `$FFDE` or `$FFDF` does nothing: only a write acts (both chips). Going from slow to fast adds no cycle. Going to slow and back costs 0 or 1 fast cycle more than the instruction times alone, depending on which half of the slow clock the write falls in. The same code placed an odd number of cycles later gives the other result. In my runs the 1986 and the 1987 were opposite: where one added a cycle, the other didn't. Two runs on each machine gave the same numbers. In other tests a 1987 powered up with its slow clock in either of two phases, so this difference may come from power-up rather than from the chip revision.
 
 **Memory mapping.** A write to `$FFA0`-`$FFAF`, or a task change in `$FF91`, applies from the next instruction fetch, at both speeds, even when the code remaps its own page. The 1986 used here has 128K: its block numbers wrap modulo 16. The 1987 used here has 512K and shows 64 separate blocks.
 
@@ -253,6 +314,10 @@ Any access to a palette register while the picture is drawn leaves a small mark 
 
 I measured these on the photos, with an error of about 0.1 cycle. With the access moving one CPU cycle at a time, the marks of the 1986 touch each other corner to corner; those of the 1987 leave a gap. The mark was the same in the 2-colour and 16-colour modes tested, and for reads and writes. Writing the border register `$FF9A` leaves no mark.
 
+**Why they differ.** The gime-die project read both palette selects after version 1.2 came out. On the 1986, the select looks only at the address (`$FFB0`-`$FFBF`), so it lasts the whole cycle. On the 1987 it also needs E or Q to be high, which is 3/4 of a cycle. Neither looks at R/W, which is why reads leave marks too, as Daniel Spears had seen.
+
+**Where the extra quarter is.** When the access writes a new colour, the mark starts in the old colour and ends in the new one, as Daniel Spears described on a 1987. On both chips I find the change about 0.3 cycle after the mark starts. The extra quarter cycle of the 1986 is therefore at the **end** of the mark. This was the same in three modes (320 dots in 16 colours, 640 in 2, 256 in 16), over 36 to 48 marks per photo. My photos don't give the position against E and Q.
+
 ![Palette marks at 0.89 MHz: the 1986 marks touch, the 1987 marks leave a gap](photos/palette_marks_1986_1987.jpg)
 
 ## 13. Lines per field changed inside the frame
@@ -284,9 +349,9 @@ With 8 lines per row (`$FF98` bits 2-0 = 3) the underline is on line 7 of the ro
 
 ## What is not settled
 
-- The two unexplained row-width cases of section 5.
-- Why a palette mark is shorter on the 1987, and its exact position against the CPU cycle on each chip.
-- Frame timing at 50 Hz to the cycle, the serial interrupt (EI2), and behaviour with a 6309.
+- Row width changes on the 1986 where two or three bits change: the rule of section 5 is deduced from photos and leaves some misses.
+- The position of a palette mark against E and Q.
+- The serial interrupt (EI2): switching the serial output doesn't raise it; the input is untested. Behaviour with a 6309.
 
 I searched public references for earlier work, but not exhaustively. If something here was published before, please tell me and I will credit it.
 
@@ -295,7 +360,8 @@ I searched public references for earlier work, but not exhaustively. If somethin
 - **John Kowalski (Sock Master)**, [GIME register reference](https://www.cococommunity.net/socks-gime-register-reference/): timer offsets, lines-per-field 10, palette glitches and much more.
 - **Tim Lindner**, [GIME timer tests](https://tlindner.macmess.org/?p=762): writing zero to the timer.
 - **Craig Allsop**: the CT3 video and sync tests, which I also ran on both revisions. They showed that writing to `$FF92` keeps flags already set.
-- **The gime-die project**: the 1986 logic. Its die images are the work of Sean Riddle, Erik Gavriluk and Roger Taylor.
+- **Daniel Spears**, [gime-data](https://github.com/coco-workshop/gime-data): palette marks, HS position by mode, sync width and keyboard edge on the 1987.
+- **The gime-die project** (Stephen Dennis): the 1986 logic, and the palette select of both chips. Its die images are the work of Sean Riddle, Erik Gavriluk and Roger Taylor.
 
 ## License
 
@@ -303,4 +369,4 @@ I searched public references for earlier work, but not exhaustively. If somethin
 
 The equations translated from gime-die keep their own MIT License: see [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
-Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.2, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*
+Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.3, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*

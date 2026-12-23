@@ -44,7 +44,24 @@ The 1987 files also say "GIME 1986 TIMER" in the title. That is the program's na
 
 Row start addresses read from photos of a real 1986 (`pis_*`, `pil_*`) and a real 1987 (`pis87_*`, `pil87_*`). `S` is the address of each row, modulo 2048 bytes. The other columns are quality figures of the photo decoder. The top rows are read poorly, so the comparison uses rows 57 to 89. The 1987 photos have more misread rows, which cancel out on the next row, so the script checks lasting shifts there. Run `python rowstep.py` to repeat both comparisons.
 
-The screens for 160/128, 160/32 and 80/64 bytes are not included: their photos decode less reliably, and the model does not explain them.
+The screens for 160/128, 160/32 and 80/64 bytes of that series are not included: their photos decode less reliably. The pulse series below covers those pairs.
+
+**Width pulses, December 23, 2026.** `pul_1` to `pul_19`: row addresses read from photos of the 1986. `latch_1987.txt`: the row where each 1987 screen takes the pulse. After a pulse late in the line (about turn 26 and later) the decoder can slip by one row, so use the step after each turn, not the absolute address. The first line of each file gives the two `$FF99` values. `?` marks a doubtful row. Run `python rowpulse.py`.
+
+## General survey (`survey/`), December 23, 2026
+
+`GIMETX` and `GIMETY`, one run per machine each. `GIMETY` repeats part `A` in 14 modes.
+
+| Lines | Content |
+|---|---|
+| `A` | `$FF90`, `$FF98`, `$FF99`; HS per frame (minimum; then maximum and, in hexadecimal, how many of 64 frames had it; the extra line is the first frame counted); first picture line, first border line; then picture start, picture end and FS in cycles after HS, three searches each. Those cycles include a fixed code offset. |
+| `B` | Serial interrupt while the serial output is switched, no cable. Never set |
+| `C` | Timer value, `$FF91`, number of flags seen in 8192 readings. `C0` = writing 0, one trial per order, not conclusive |
+| `C0` in `GIMETY` | 0 written to the running 279 ns timer at 16 times. Pairs: flag at once, then flags in the next 0.1 s. First group `$FF95` then `$FF94`, second group the reverse |
+| `D` | Interrupts taken with the output off, on, off, on |
+| `E` | Loops per frame after reading `$FFD8`, writing `$FFD9`, and so on |
+| `F` | Plain reads. `FFF` lines go from address +16 down to +1 |
+| `G` | Speed switch, against HBORD and the 279 ns timer |
 
 ## Lines per field changed inside the frame (`frame/LPF_midframe_*`), December 23, 2026
 
@@ -87,3 +104,5 @@ Resized, without camera metadata.
 | `sam_v_colours_1986_1987` | GM 0 to 7 with SAM V = 6 and 7 (December 23) |
 | `ff9c_all_values_1986_1987` | `$FF9C` = 0 to 15 in CoCo 1/2 graphics (December 23) |
 | `palette_marks_1986_1987` | Palette accesses at 0.89 MHz, one cycle later every 6 lines: read, write of the same value, writes of two colours in turn (December 23) |
+| `width_pulse_1986_1987` | 160 bytes per row, 80 for 4 cycles, one cycle later on each turn (December 23) |
+| `width_pulse_visible_1986` | 64 bytes per row with pulses to 40; 80 bytes per row with later pulses to 40 (December 23) |

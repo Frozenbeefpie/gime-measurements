@@ -1,0 +1,24 @@
+# Real 1987, width pulses of 4 cycles. (C) 2026 Luc Dion, CC BY 4.0
+# Whole screens were compared with the photo, with one free number: the first row that takes the pulse's step (then +3, +6, +9).
+# Row = 3 x turn. Error = mean colour distance, best row and next best row; lower is better.
+# Last = number shown on the last row, checked by eye against the prediction (octal, address / 8); blank = not checked.
+screen normal pulse  row turn  error  next   clear?  last
+1        160    80    45   15  0.385  0.398  yes  504
+2         80    40    42   14  0.277  0.290  yes
+3         80   160    42   14  0.255  0.270  yes  736
+4         40    80    39   13  0.182  0.192  yes  757
+5        160   128    46    -  0.365  0.368  no: rows 44 to 46 fit about as well
+6        128   160    45   15  0.223  0.234  yes
+7        160    32    45   15  0.425  0.434  yes
+8         80    64    42   14  0.188  0.201  yes  656
+9         64    80    42   14  0.106  0.114  yes
+10        40    32    39   13  0.131  0.139  yes
+11        40    80    39   13  0.376  0.378  no: blurred photo
+12        40    80    39   13  0.287  0.288  no: row 40 fits as well  762
+13        80    40    42   14  0.161  0.174  yes  647
+14       160    32    45   15  0.339  0.348  yes
+15        32   160    39   13  0.138  0.149  yes  674
+16       128    80    45   15  0.165  0.174  yes
+17        80   128    42   14  0.207  0.213  yes  716
+18        64    40    42   14  0.120  0.126  yes  354
+19        40   160    39   13  0.166  0.182  yes
