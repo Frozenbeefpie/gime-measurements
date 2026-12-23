@@ -46,6 +46,10 @@ Row start addresses read from photos of a real 1986 (`pis_*`, `pil_*`) and a rea
 
 The screens for 160/128, 160/32 and 80/64 bytes are not included: their photos decode less reliably, and the model does not explain them.
 
+## Lines per field changed inside the frame (`frame/LPF_midframe_*`), December 23, 2026
+
+One line per case, in the order of the table of section 13, for two frames in a row: first picture line `TO` first border line.
+
 ## Speed switch (`speed/`), December 14, 2026
 
 `M33`: the CPU wakes on HS, runs a sequence, waits `d` cycles and looks for HBORD. `RA` and `RB` are the first `d` where it is seen, in two passes. `D8` = write `$FFD8`, `D9` = write `$FFD9`, `N` = NOP, `B` = BRN, which delays the sequence by an odd number of cycles. Compare `V00` with the other lines, modulo 114.
@@ -78,3 +82,8 @@ Resized, without camera metadata.
 | `text_border_1986_1987` | Border colour in 32-column text (December 11) |
 | `ff9c_vdg_graphics_1986_1987` | `$FF9C` in CoCo 1/2 graphics (December 11) |
 | `ff9c_text32_1986_1987` | `$FF9C` in 32-column text (November 16) |
+| `lines_per_field_1986_1987` | Lines per field changed inside the frame (December 23) |
+| `ff99_bit4_1986_1987` | `$FF99` bit 4 in CoCo 1/2 modes. The lower part is memory after the page (December 23) |
+| `sam_v_colours_1986_1987` | GM 0 to 7 with SAM V = 6 and 7 (December 23) |
+| `ff9c_all_values_1986_1987` | `$FF9C` = 0 to 15 in CoCo 1/2 graphics (December 23) |
+| `palette_marks_1986_1987` | Palette accesses at 0.89 MHz, one cycle later every 6 lines: read, write of the same value, writes of two colours in turn (December 23) |

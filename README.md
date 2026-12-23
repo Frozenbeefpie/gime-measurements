@@ -1,6 +1,6 @@
 # Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips
 
-**Luc Dion** - version 1.1, December 23, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
+**Luc Dion** - version 1.2, December 23, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
 
 Since November 4, 2026, I have been measuring the CoCo 3's GIME from the outside: I run test programs on working machines and record what the chip does. The goal is a model of both revisions, 1986 and 1987, accurate enough for an emulator or an FPGA. This note gives the rules that are solid today. It also compares them with the logic now being read from the 1986 die by the [gime-die](https://github.com/brazilofmux/gime-die) project.
 
@@ -13,13 +13,16 @@ The two approaches complete each other. A die shows why a chip behaves as it doe
 - **The moment the CPU takes an interrupt is known to the cycle,** and is the same on both machines.
 - **The 1986 chip has a row-step fault** when `$FF99` changes late in a line. The 1987 chip doesn't have it. The adder read from the die explains most of it.
 - **Several readings of the 1986 die agree with measurements on real chips,** some made weeks earlier.
-
-- **New in 1.1: two row-address faults, one per chip.** The 1986 loses a carry in 40-byte rows; the 1987 adds a false one in 32-byte rows. Both were predicted from the die and seen on real machines.
-- **New in 1.1:** composite video levels and sync width of both chips, the cost of a CPU speed switch, the keyboard interrupt, and `$FF9C` / `$FF9E` in CoCo 1/2 modes.
+- **Two row-address faults, one per chip.** The 1986 loses a carry in 40-byte rows; the 1987 adds a false one in 32-byte rows. Both were predicted from the die and seen on real machines.
+- Composite video levels and sync width of both chips, the cost of a CPU speed switch, the keyboard interrupt, and `$FF9C` / `$FF9E` in CoCo 1/2 modes.
+- **New in 1.2: a palette mark lasts one full CPU cycle on the 1986 and about 3/4 of a cycle on the 1987** (section 12).
+- **New in 1.2: the picture can start and end on lines the documented settings don't offer**, by changing the lines-per-field bits inside the frame. Both chips do the same (section 13).
 
 The raw reports and a few photos are in this repository: see [`data/README.md`](data/README.md).
 
-**Changes since version 1.0:** sections 7 to 11 are new. Three points are corrected: the timer table (section 1), the remark on the frame length (section 6), and `$FF9C` in CoCo 1/2 graphics, which does **not** differ between the two chips (section 9).
+**Changes in version 1.2:** sections 12, 13 and 14 are new. Section 9 now covers all 16 values of `$FF9C` in graphics, SAM V = 7, colour depth and `$FF99` bit 4.
+
+**Changes in version 1.1:** sections 7 to 11 are new. Three points are corrected: the timer table (section 1), the remark on the frame length (section 6), and `$FF9C` in CoCo 1/2 graphics, which does **not** differ between the two chips (section 9).
 
 ## Method
 
@@ -170,24 +173,40 @@ The 40-byte and 32-byte faults are the same defect seen from both sides. gime-di
 
 Everything in this section was the same on both chips.
 
-**Row format follows the SAM bits, not `$FF22`.** In graphics, the three SAM V bits alone set the bytes per row (16, 32, 16, 32, 16, 32 for V = 1 to 6) and the lines per row (3, 3, 2, 2, 1, 1). `$FF22` chooses the colours. I checked this with matched pairs for V = 1 to 6, and with mismatched pairs for V = 0 (32 bytes, 3 lines) and V = 6. V = 7 is not tested.
+**Row format follows the SAM bits, not `$FF22`.** In graphics, the three SAM V bits alone set the bytes per row (16, 32, 16, 32, 16, 32 for V = 1 to 6) and the lines per row (3, 3, 2, 2, 1, 1). `$FF22` chooses the colours. I checked this with matched pairs for V = 1 to 6, and with mismatched pairs for V = 0 (32 bytes, 3 lines) and V = 6. V = 7 gives 16 bytes per row and 1 line per row, on both chips.
 
 **`$FF9C` changes the height of every row.** Each row starts counting at line (`$FF9C` + 1) modulo 16. BASIC sets `$0F`, so rows normally start at 0. In text, a row ends after line 11, or after line 15 if it started past 11; lines 12 to 15 are blank ([photos](photos/ff9c_text32_1986_1987.jpg)).
 
-| `$FF9C` | 32-column text | Graphics, 3 lines per row | Graphics, 2 lines per row |
-|---|---|---|---|
-| `$0F` | 12 lines | 3 | 2 |
-| `$0B` | 4 | 3 | 2 |
-| `$07` | 4 | not tested | not tested |
-| `$03` | 8 | not tested | not tested |
-| `$01` | not tested | 1 | 2 |
-| `$00` | 11 | 2 | 1 |
+| `$FF9C` | Graphics, 3 lines per row | Graphics, 2 lines per row |
+|---|---|---|
+| 3, 7, 11, 15 | 3 | 2 |
+| 0, 4, 8, 12 | 2 | 1 |
+| 1, 5, 9, 13 | 1 | 2 |
+| 2, 6, 10, 14 | 1 | 1 |
 
-In graphics these values fit the end-of-row logic read from the 1986 die: a 3-line row ends as soon as bit 1 of its line counter is set, a 2-line row as soon as bit 0 is set.
+Rows of one line don't change. In 32-column text, `$0F`, `$0B`, `$07`, `$03` and `$00` give rows of 12, 4, 4, 8 and 11 lines.
 
-**Correction:** version 1.0 said that `$FF9C` in CoCo 1/2 graphics differs between the chips. It doesn't, as far as these photos show. With shorter rows the picture runs past the end of the page, and my test had not filled the memory there. The part that differed was leftover memory, not the chip.
+The graphics rule comes from the end-of-row logic of the 1986 die: a 3-line row ends as soon as bit 1 of its line counter is set, a 2-line row as soon as bit 0 is set. I tested all 16 values on both chips, with each row showing its own number, and read the photos line by line. They follow the rule, including where the value changes in the middle of a row ([photos](photos/ff9c_all_values_1986_1987.jpg)).
+
+**Correction:** version 1.0 said that `$FF9C` in CoCo 1/2 graphics differs between the chips. It doesn't, as far as these photos show. With shorter rows the picture runs past the end of the page, and my first test had not filled the memory there. The part that differed was leftover memory, not the chip. A second test that fills the memory shows no difference.
 
 ![Row height against FF9C in CoCo 1/2 graphics](photos/ff9c_vdg_graphics_1986_1987.jpg)
+
+**Colour depth depends on the SAM bits too.** GM is bits 6-4 of `$FF22`. Same on both chips ([photos](photos/sam_v_colours_1986_1987.jpg)):
+
+| GM | SAM V = 6 | SAM V = 7 |
+|---|---|---|
+| 0 | 4 dots per byte, 4 colours | 4 dots per byte, 4 colours |
+| 2, 4, 6 | 4 dots per byte, 4 colours | 8 dots per byte, 4 colours: colour = 2 x this bit + the bit before it |
+| 1, 3, 5 | 4 dots per byte, 2 colours: only the low bit of each pair counts | 8 dots per byte, 2 colours |
+| 7 | 8 dots per byte, 2 colours | 8 dots per byte, 2 colours |
+
+I read these rules from one test pattern (`$1B`), so other bytes could still show an exception.
+
+**`$FF99` bit 4 in CoCo 1/2 modes** ([photos](photos/ff99_bit4_1986_1987.jpg)), same on both chips:
+
+- 32-column text shows 64 characters per row. Letters lose every other dot. A semigraphics block shows only its left half.
+- PMODE 4 reads 128 bytes per row, and each byte shows only its bit 7. R. Gault had already reported this bit 7 effect on a 1986.
 
 **Other registers in 32-column text:**
 
@@ -223,12 +242,50 @@ Measured on December 22 at the composite jack of one 1986 and one 1987 machine, 
 
 Equal weights are excluded on both machines. The 16-to-32 step is smaller than 4 : 2 : 1 predicts, mostly on the 1987; I can't explain it yet. The sync ends at the same moment on both chips: the 1987 simply **starts it one count (0.56 us) later**. Daniel Spears had already published a width of 5.04 us on a 1987.
 
+## 12. Marks left by palette accesses
+
+Any access to a palette register while the picture is drawn leaves a small mark in the colour of that register. John Kowalski described these glitches long ago. Daniel Spears published on December 18 that the mark is the colour of the register accessed, for reads and writes, and lasts about 3/4 of a CPU cycle on a 1987 ([gime-data](https://github.com/coco-workshop/gime-data)). My 1987 agrees, and **the 1986 is different**:
+
+| | 1986 | 1987 |
+|---|---|---|
+| Mark length, 0.89 MHz | **1.0 CPU cycle** | 0.7 cycle |
+| Mark length, 1.79 MHz | **about 1 cycle** | 0.8 cycle |
+
+I measured these on the photos, with an error of about 0.1 cycle. With the access moving one CPU cycle at a time, the marks of the 1986 touch each other corner to corner; those of the 1987 leave a gap. The mark was the same in the 2-colour and 16-colour modes tested, and for reads and writes. Writing the border register `$FF9A` leaves no mark.
+
+![Palette marks at 0.89 MHz: the 1986 marks touch, the 1987 marks leave a gap](photos/palette_marks_1986_1987.jpg)
+
+## 13. Lines per field changed inside the frame
+
+The GIME starts the picture when its line counter reaches the start line of the **current** setting, and ends it at the end line of the current setting. Changing `$FF99` bits 6-5 between the two therefore mixes them. The gime-die equations predicted the eight cases below, and both chips gave exactly these numbers. Lines are counted in HS pulses after FS, and the VBORD level was read on every line.
+
+| Setting during the frame | First picture line | First border line |
+|---|---|---|
+| 192 lines (reference) | 43 | 235 |
+| 225 lines (reference) | 26 | 251 |
+| 225, then 192 from line 100 | 26 | 235 |
+| 192, then 225 from line 100 | 43 | 251 |
+| 192, then bits = 10 from 100, then 225 from 245 | 43 | 251 |
+| 192, then bits = 10 from 100, then 192 from 245 | picture everywhere | never |
+| Bits = 10, then 192 from line 120 | never | border everywhere |
+| Bits = 10, then 192 with the 50 Hz bit from line 60 to 90 | 70 | 235 |
+
+- Bits = 10 has no start and no end line. If the end line is missed, the picture never stops, and its address runs through all of memory.
+- If the start line is missed, there is no picture at all.
+- In the last case the 50 Hz bit is only on for 30 lines. It supplies a different start line, 70, and the frame stays at 60 Hz.
+
+I haven't found an earlier description of these mixed cases. If you know one, please tell me.
+
+![Picture height changed inside the frame, on both chips](photos/lines_per_field_1986_1987.jpg)
+
+## 14. Underline row
+
+With 8 lines per row (`$FF98` bits 2-0 = 3) the underline is on line 7 of the row. With setting 7 it is on line 9. Same on both chips. The gime-die project had read these rows from the die, and reports that Craig confirmed all eight settings on a 1986.
+
 ## What is not settled
 
 - The two unexplained row-width cases of section 5.
-- The exact shape of the dots left by palette writes in the visible line. The effect itself is known (Kowalski); I see it on both revisions.
-- `$FF9C` in CoCo 1/2 graphics for the values not in the table of section 9.
-- Whether changing the lines per field inside a frame can move the start or the end of the picture. Tests are ready.
+- Why a palette mark is shorter on the 1987, and its exact position against the CPU cycle on each chip.
 - Frame timing at 50 Hz to the cycle, the serial interrupt (EI2), and behaviour with a 6309.
 
 I searched public references for earlier work, but not exhaustively. If something here was published before, please tell me and I will credit it.
@@ -246,4 +303,4 @@ I searched public references for earlier work, but not exhaustively. If somethin
 
 The equations translated from gime-die keep their own MIT License: see [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
-Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.1, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*
+Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.2, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*
