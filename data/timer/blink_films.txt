@@ -1,0 +1,14 @@
+Blinking text (attribute bit 7) filmed on real machines, December 23, 2026   (C) 2026 Luc Dion
+Film: 59.94 frames per second. Numbers = film frame where the text appears or disappears, over the clear part of each film.
+
+1986
+$0FFF  256 287 319 349 380 411 443 474 506 537 569                                  10 intervals, mean 31.30
+$07FF  622 638 654 669 685 704 718 732 748 764 779 795 811 826 842 857 873 888 904 919 935   20 intervals, mean 15.65
+$03FF  995 to 1332                                                                  43 intervals, mean 7.84
+
+1987
+$0FFF  187 218 248 279 310 341                                                      5 intervals, mean 30.80
+$07FF  642 657 673 688 704 720 735 751 766 782 798 813                              11 intervals, mean 15.55
+$03FF  890 to 1061                                                                  22 intervals, mean 7.77
+
+Two timer periods, in film frames: $0FFF 31.28, $07FF 15.64, $03FF 7.82

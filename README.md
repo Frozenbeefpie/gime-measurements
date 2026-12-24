@@ -1,6 +1,6 @@
 # Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips
 
-**Luc Dion** - version 1.3, December 23, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
+**Luc Dion** - version 1.4, December 23, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
 
 Since November 4, 2026, I have been measuring the CoCo 3's GIME from the outside: I run test programs on working machines and record what the chip does. The goal is a model of both revisions, 1986 and 1987, accurate enough for an emulator or an FPGA. This note gives the rules that are solid today. It also compares them with the logic now being read from the 1986 die by the [gime-die](https://github.com/brazilofmux/gime-die) project.
 
@@ -19,6 +19,15 @@ The two approaches complete each other. A die shows why a chip behaves as it doe
 - **The picture can start and end on lines the documented settings don't offer**, by changing the lines-per-field bits inside the frame. Both chips do the same (section 13).
 
 The raw reports and a few photos are in this repository: see [`data/README.md`](data/README.md).
+
+**Changes in version 1.4:**
+
+- Section 2: the serial interrupt (EI2), on both chips.
+- Section 1: text blink follows the timer.
+- Section 11: what `$FF98` bits 5 and 4 do on a composite TV.
+- Section 14: the underline row for every setting on a 1987.
+- Section 5: the rule for 80 to 40 bytes against the gates of the 1986, and one of their predictions tested.
+- The test program GIMETORT, with its source and the photos of real machines to compare with: see [`programs/gimetort`](programs/gimetort/README.md).
 
 **Changes in version 1.3:**
 
@@ -63,6 +72,16 @@ The periods are also N+2 and N+1 with the 279 ns clock (tested with N = 100). Bi
 
 Writing 0 to a running timer with the 279 ns clock depends on the write order. On both chips, `$FF95` then `$FF94` sets the flag at once and stops the timer. `$FF94` then `$FF95` gives no flag at once but one later: the first write restarts the count with the old low byte, and that count runs out once. Same result at 16 write times one cycle apart.
 
+**Text blink.** Blinking text (attribute bit 7) changes at every **second** expiry of the timer, on both chips. I filmed it at 59.94 frames per second with three timer values:
+
+| Timer | Frames between changes, 1986 | 1987 | Two timer periods |
+|---|---|---|---|
+| `$0FFF` (as BASIC leaves it) | 31.3 | 30.8 | 31.3 |
+| `$07FF` | 15.7 | 15.5 | 15.6 |
+| `$03FF` | 7.8 | 7.8 | 7.8 |
+
+I first measured this on the 1987; gime-die then read the same rule in the gates of the 1986. The frame numbers are in [`blink_films.txt`](data/timer/blink_films.txt).
+
 ## 2. Interrupts
 
 These rules are the same on both revisions:
@@ -70,6 +89,7 @@ These rules are the same on both revisions:
 - A flag is set by the **rising edge of (source level AND enable bit)**. Enabling VBORD while its level is already active therefore sets the flag immediately.
 - VBORD is a level, not a pulse. In a 192-line, 60 Hz screen it is active from line 235 after FS to line 42 of the next frame.
 - HBORD is active for 55 of the 114 cycles of each line.
+- The serial interrupt (EI2) follows `$FF22` bit 0, the serial input. The flag is set when that bit goes from 0 to 1, or when EI2 is enabled while the bit is already 1. Going from 1 to 0 does nothing. Measured with the serial output wired to the input.
 - Reading `$FF92` or `$FF93` returns the flags and clears them. Writing to them keeps flags already set.
 - Turning off the IRQ or FIRQ output (`$FF90` bits 5 and 4) keeps a flag that is already set. The interrupt is taken as soon as the output is turned on again.
 - The 6809 takes an interrupt at the end of the first instruction that finishes **at least 2 cycles after the edge**. `SYNC` wakes 4 cycles after it.
@@ -159,7 +179,17 @@ On the 1986, the plain adder explains the changes where **one** of the three wid
 | Two | 128/80, 80/128 | 21 of 38 | 29 of 38 |
 | Three | 64/40 | 2 of 27 | 19 of 27 |
 
-The zone uses only two constants, its start and its end, the same for all 19 screens, once the position of HS in each mode is taken into account (section 3). I found the rule on these same photos, so it still needs an independent check, ideally on the die. The order of the bits and the passing states are deduced from the row addresses; I haven't seen them directly. Some misses are systematic: from address 448 (modulo 1024), a 40-byte row with an 80-byte pulse steps by 544 where the rule gives 160. You can rerun this with [`rowpulse.py`](data/row-step/rowpulse.py).
+The zone uses only two constants, its start and its end, the same for all 19 screens, once the position of HS in each mode is taken into account (section 3). I found the rule on these same photos. The order of the bits and the passing states are deduced from the row addresses; I haven't seen them directly. Some misses are systematic: from address 448 (modulo 1024), a 40-byte row with an 80-byte pulse steps by 544 where the rule gives 160. You can rerun this with [`rowpulse.py`](data/row-step/rowpulse.py).
+
+**Against the gates (new in 1.4).** After version 1.3, gime-die counted the gates on these paths of the 1986. Bit 2 has the shortest path, and 80 to 40 bytes passes through 16: both as in the rule, found without my photos. The count also predicts that 40 to 80 bytes passes through 128 for an instant. My photos don't show that. I compared three versions of the rule on the five 80/40 and 40/80 screens and the 64/40 one, which goes through the same change (136 turns):
+
+| 40 to 80 bytes | 80 to 40 bytes | Rows that match |
+|---|---|---|
+| Direct | Through 16, then no length (the rule) | **116** |
+| Through 128 | Through 16, then no length | 67 |
+| Direct | Through 16 only | 62 |
+
+A gate count is not a measured delay. The 128 state may exist but be too short to change the address, which photos can't show.
 
 **On the 1987, the single latch point is fixed against the picture.** Exactly four turns in a row take the pulse's step, which is the length of the pulse. The first one comes at turn 15 with 160- or 128-byte rows, 14 with 80 or 64, and 13 with 40 or 32: the same 1-cycle steps as HS. This is clear on 16 of 19 screens; the other three don't fit clearly enough to tell ([`latch_1987.txt`](data/row-step/latch_1987.txt)). The number on the last row was the predicted one on all nine screens where I checked it.
 
@@ -303,6 +333,14 @@ Measured on December 22 at the composite jack of one 1986 and one 1987 machine, 
 
 Equal weights are excluded on both machines. The 16-to-32 step is smaller than 4 : 2 : 1 predicts, mostly on the 1987; I can't explain it yet. The sync ends at the same moment on both chips: the 1987 simply **starts it one count (0.56 us) later**. Daniel Spears had already published a width of 5.04 us on a 1987.
 
+**`$FF98` bits 5 and 4 (new in 1.4).** Photographed on December 23 on a composite TV, the same TV for both machines. The two chips do the same:
+
+- **Bit 5** turns every hue by half a circle: palette colours, artifact colours, and `PMODE 4` too, where blue and orange trade places. Black, greys and white don't change.
+- **Bit 4** reduces the 64 colours to 4 grey levels, given by bits 5-4 of the colour. The hue no longer matters, and bit 5 has no visible effect.
+- With bit 4 on, fine 640-pixel patterns still show colours on this TV, but the hues differ between the two machines and drift down the screen. That fits gime-die's reading of the gates, where bit 4 also turns off the colour burst: the TV has no colour reference left.
+
+![Palette and 640-pixel patterns on a composite TV: normal, bit 5, bit 4](photos/composite_bits_1986_1987.jpg)
+
 ## 12. Marks left by palette accesses
 
 Any access to a palette register while the picture is drawn leaves a small mark in the colour of that register. John Kowalski described these glitches long ago. Daniel Spears published on December 18 that the mark is the colour of the register accessed, for reads and writes, and lasts about 3/4 of a CPU cycle on a 1987 ([gime-data](https://github.com/coco-workshop/gime-data)). My 1987 agrees, and **the 1986 is different**:
@@ -347,11 +385,21 @@ I haven't found an earlier description of these mixed cases. If you know one, pl
 
 With 8 lines per row (`$FF98` bits 2-0 = 3) the underline is on line 7 of the row. With setting 7 it is on line 9. Same on both chips. The gime-die project had read these rows from the die, and reports that Craig confirmed all eight settings on a 1986.
 
+At gime-die's request, I ran their `LPRTEST.BAS` on a 1987 for the settings in between. All match the 1986:
+
+| `$FF98` bits 2-0 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|
+| Underline on line | 7 | 8 | 8 | 9 | 9 |
+
+The lines below the letters are blank.
+
+![Underline on a 1987, settings 4, 5 and 6](photos/underline_1987.jpg)
+
 ## What is not settled
 
 - Row width changes on the 1986 where two or three bits change: the rule of section 5 is deduced from photos and leaves some misses.
 - The position of a palette mark against E and Q.
-- The serial interrupt (EI2): switching the serial output doesn't raise it; the input is untested. Behaviour with a 6309.
+- Behaviour with a 6309, and with more than 512K.
 
 I searched public references for earlier work, but not exhaustively. If something here was published before, please tell me and I will credit it.
 
@@ -365,8 +413,8 @@ I searched public references for earlier work, but not exhaustively. If somethin
 
 ## License
 
-(C) 2026 Luc Dion. The text, data, photos and script in this repository are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). You may share and adapt them, including commercially, if you credit **Luc Dion**, link to the license and say what you changed. Full text: [`LICENSE`](LICENSE).
+(C) 2026 Luc Dion. The text, data, photos, scripts and programs in this repository are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). You may share and adapt them, including commercially, if you credit **Luc Dion**, link to the license and say what you changed. Full text: [`LICENSE`](LICENSE).
 
 The equations translated from gime-die keep their own MIT License: see [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
-Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.3, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*
+Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.4, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*

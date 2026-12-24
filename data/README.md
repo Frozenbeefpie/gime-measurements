@@ -13,6 +13,8 @@ These are the reports as the test programs wrote them on real CoCo 3s, one file 
 | `M5_V0.7`, `M5_V0.8` | Restarting a running timer; 279 ns clock; write order |
 | `M5_V0.9`, `M5_V0.10` | Writing zero to a running timer |
 
+`blink_films.txt` (December 23, 2026): when blinking text changes in films of both machines, for three timer values.
+
 How to read a line such as `Z001 F0 -56 Z0 -97:#180`:
 
 - `F` or `S`: fast (1.79 MHz) or slow (0.89 MHz) CPU, followed by the timer value.
@@ -29,6 +31,8 @@ The 1987 files also say "GIME 1986 TIMER" in the title. That is the program's na
 | `M18` | VBORD level by line (`V1`, `V2`) and HBORD level by cycle (`H1`, `H2`). The first part is a table of instruction timings. |
 | `M20` | Uses the field sync interrupt of the PIA. Is an interrupt lost when `$FF02` is read close to the edge? 1 = taken, 0 = lost |
 | `M21` | Same interrupt. `X`: number of instructions run before the interrupt is taken, for each edge position. Taken at the first instruction end at least 2 cycles after the edge. |
+
+`EI2` (December 23, 2026): serial interrupt with the serial output wired to the input (`B92` = `$FF92`, `B93` = `$FF93`). First digit: `$FF22` bit 0 with the output bit at 1. Then eight reads of the flag: two after enabling with the line at 1, two after 1 to 0, two after 0 to 1, one after 1 to 0, one after 0 to 1. Last group: line at 0, then two reads after enabling. The `COUNTS` line, in one file only, is a check of the wire before the test.
 
 `M20` and `M21` are byte-for-byte identical on the two revisions. They were run separately on each machine.
 
@@ -55,7 +59,7 @@ The screens for 160/128, 160/32 and 80/64 bytes of that series are not included:
 | Lines | Content |
 |---|---|
 | `A` | `$FF90`, `$FF98`, `$FF99`; HS per frame (minimum; then maximum and, in hexadecimal, how many of 64 frames had it; the extra line is the first frame counted); first picture line, first border line; then picture start, picture end and FS in cycles after HS, three searches each. Those cycles include a fixed code offset. |
-| `B` | Serial interrupt while the serial output is switched, no cable. Never set |
+| `B` | Serial interrupt while the serial output is switched, no cable. Never set. See `EI2` in `interrupts/` for the test with a wire |
 | `C` | Timer value, `$FF91`, number of flags seen in 8192 readings. `C0` = writing 0, one trial per order, not conclusive |
 | `C0` in `GIMETY` | 0 written to the running 279 ns timer at 16 times. Pairs: flag at once, then flags in the next 0.1 s. First group `$FF95` then `$FF94`, second group the reverse |
 | `D` | Interrupts taken with the output off, on, off, on |
@@ -106,3 +110,5 @@ Resized, without camera metadata.
 | `palette_marks_1986_1987` | Palette accesses at 0.89 MHz, one cycle later every 6 lines: read, write of the same value, writes of two colours in turn (December 23) |
 | `width_pulse_1986_1987` | 160 bytes per row, 80 for 4 cycles, one cycle later on each turn (December 23) |
 | `width_pulse_visible_1986` | 64 bytes per row with pulses to 40; 80 bytes per row with later pulses to 40 (December 23) |
+| `composite_bits_1986_1987` | Composite TV, `$FF98` = `$80`, `$A0`, `$90`. Palette: 16 colours per row, 0 to 63. 640 pixels in 2 colours, bytes from top to bottom: `FF AA 55 CC 66 33 99 00` (December 23) |
+| `underline_1987` | Underlined text with `$FF98` bits 2-0 = 4, 5 and 6 (December 23) |
