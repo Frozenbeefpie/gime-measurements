@@ -1,6 +1,6 @@
 # Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips
 
-**Luc Dion** - version 1.4, December 23, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
+**Luc Dion** - version 1.5, December 24, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
 
 Since November 4, 2026, I have been measuring the CoCo 3's GIME from the outside: I run test programs on working machines and record what the chip does. The goal is a model of both revisions, 1986 and 1987, accurate enough for an emulator or an FPGA. This note gives the rules that are solid today. It also compares them with the logic now being read from the 1986 die by the [gime-die](https://github.com/brazilofmux/gime-die) project.
 
@@ -19,6 +19,12 @@ The two approaches complete each other. A die shows why a chip behaves as it doe
 - **The picture can start and end on lines the documented settings don't offer**, by changing the lines-per-field bits inside the frame. Both chips do the same (section 13).
 
 The raw reports and a few photos are in this repository: see [`data/README.md`](data/README.md).
+
+**Changes in version 1.5:**
+
+- Section 7, **correction:** unused registers do not reliably read `$00` on a 1986.
+- Section 9: which half of a semigraphics block is shown, for nine values of `$FF9C`, on both chips.
+- Section 1: gime-die has read the 1987 timer.
 
 **Changes in version 1.4:**
 
@@ -71,6 +77,8 @@ The table is for the HS clock (`$FF91` bit 5 = 0). Changing that bit doesn't res
 The periods are also N+2 and N+1 with the 279 ns clock (tested with N = 100). Bits 7-4 of `$FF94` are ignored.
 
 Writing 0 to a running timer with the 279 ns clock depends on the write order. On both chips, `$FF95` then `$FF94` sets the flag at once and stops the timer. `$FF94` then `$FF95` gives no flag at once but one later: the first write restarts the count with the old low byte, and that count runs out once. Same result at 16 write times one cycle apart.
+
+**Against the gates of the 1987 (new in 1.5).** gime-die has since read the timer of the 1987. The counter reloads on the same clock edge that sets the flag, hence N+1; the 1986 takes one clock more. While `$FF94` is being written, the 1987 timer runs on its fast clock. That explains the last two rows of the table for that chip.
 
 **Text blink.** Blinking text (attribute bit 7) changes at every **second** expiry of the timer, on both chips. I filmed it at 59.94 frames per second with three timer values:
 
@@ -239,7 +247,17 @@ Results that came after version 1.0, on real 1986 and 1987 machines:
 
 ## 7. Reading registers, speed and memory mapping
 
-**Unused registers.** On the 1986, `$FF90`-`$FF9F`, `$FF80`-`$FF8F` and `$FFC0`-`$FFDF` read `$00` (`$FF92` and `$FF93` return the interrupt flags). On my 1987 machines they return what is left on the data bus, `$1B` in my test, except `$FF92` and `$FF93`. The leftover value depends on the program and the machine, so only the `$00` is worth relying on.
+**Unused registers.** `$FF80`-`$FF8F`, `$FF90`-`$FF9F` and `$FFC0`-`$FFDF` can't be read back on either chip (`$FF92` and `$FF93` return the interrupt flags). You get what is left on the data bus, so the value depends on the instruction and on the machine. Reading `$FF80` ([data](data/memory/open_bus.txt)):
+
+| In the cartridge slot | `PEEK(&HFF80)`, both chips | `LDA >$FF80`, 1986 | `LDA >$FF80`, 1987 |
+|---|---|---|---|
+| Nothing | `$7E` | `$00` | `$1B` |
+| CoCoSDC in a Multi-Pak | `$7E` | `$00` | `$1B` |
+| CoCoSDC straight in the slot | `$7E` | `$08` | `$1B` |
+
+`$7E` is the opcode that follows the read in BASIC. `$1B` is the byte at `$FFFF`, which the 6809 reads just before the data. On the 1986 that byte seems to fade before the read. This is one machine of each chip, so another 1986 may give other values. The gime-die project read the data pin circuit, predicted the 126 (`$7E`) of the `PEEK`, and its notes discuss why the two reads differ.
+
+**Correction:** versions 1.0 to 1.4 said that these addresses read `$00` on the 1986, and that this value could be relied on. It can't.
 
 **CPU speed.** Only `$FFD8` (slow) and `$FFD9` (fast) change it. Writing `$FFD6` or `$FFD7` has no effect on speed. **Reading** `$FFD8`, `$FFD9`, `$FFDE` or `$FFDF` does nothing: only a write acts (both chips). Going from slow to fast adds no cycle. Going to slow and back costs 0 or 1 fast cycle more than the instruction times alone, depending on which half of the slow clock the write falls in. The same code placed an odd number of cycles later gives the other result. In my runs the 1986 and the 1987 were opposite: where one added a cycle, the other didn't. Two runs on each machine gave the same numbers. In other tests a 1987 powered up with its slow clock in either of two phases, so this difference may come from power-up rather than from the chip revision.
 
@@ -276,6 +294,21 @@ Everything in this section was the same on both chips.
 | 2, 6, 10, 14 | 1 | 1 |
 
 Rows of one line don't change. In 32-column text, `$0F`, `$0B`, `$07`, `$03` and `$00` give rows of 12, 4, 4, 8 and 11 lines.
+
+**Semigraphics blocks lose a half (new in 1.5).** `$FF9C` also decides which half of a block each line shows. Same on both chips:
+
+| `$FF9C` | Lines showing the upper half, then the lower half |
+|---|---|
+| `$0F` (BASIC) | 6, then 6 |
+| `$00`, `$01`, `$03`, `$07` | none, then all (11, 10, 8 and 4 lines) |
+| `$0B` | 2, then 2 |
+| `$0C` | 1, then 2 |
+| `$0D` | none, then 2 |
+| `$0E` | 1, then none |
+
+The photos were taken on November 16 and December 11, 2026. Those for `$0F`, `$0B`, `$07`, `$03` and `$00` have been in this repository since version 1.1, but I had not written the rule down. On December 24 gime-die read the circuit on both chips: a latch goes to "lower" at line count 5 and only count 15 sends it back. From that they predicted that values 0 to 10 show the lower half only. The four values I photographed in that range agree, and their circuit gives the right lines for all nine.
+
+![Semigraphics blocks against FF9C, 1986 and 1987](photos/semigraphics_halves_1986_1987.jpg)
 
 The graphics rule comes from the end-of-row logic of the 1986 die: a 3-line row ends as soon as bit 1 of its line counter is set, a 2-line row as soon as bit 0 is set. I tested all 16 values on both chips, with each row showing its own number, and read the photos line by line. They follow the rule, including where the value changes in the middle of a row ([photos](photos/ff9c_all_values_1986_1987.jpg)).
 
@@ -409,7 +442,7 @@ I searched public references for earlier work, but not exhaustively. If somethin
 - **Tim Lindner**, [GIME timer tests](https://tlindner.macmess.org/?p=762): writing zero to the timer.
 - **Craig Allsop**: the CT3 video and sync tests, which I also ran on both revisions. They showed that writing to `$FF92` keeps flags already set.
 - **Daniel Spears**, [gime-data](https://github.com/coco-workshop/gime-data): palette marks, HS position by mode, sync width and keyboard edge on the 1987.
-- **The gime-die project** (Stephen Dennis): the 1986 logic, and the palette select of both chips. Its die images are the work of Sean Riddle, Erik Gavriluk and Roger Taylor.
+- **The gime-die project** (Stephen Dennis): the logic of the 1986 and, more recently, of the 1987. Its die images are the work of Sean Riddle, Erik Gavriluk and Roger Taylor.
 
 ## License
 
@@ -417,4 +450,4 @@ I searched public references for earlier work, but not exhaustively. If somethin
 
 The equations translated from gime-die keep their own MIT License: see [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
-Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.4, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*
+Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.5, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*

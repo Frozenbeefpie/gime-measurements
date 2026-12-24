@@ -1,0 +1,13 @@
+Reading $FF80, an address with no register behind it. (C) 2026 Luc Dion, CC BY 4.0
+Real machines, December 24, 2026. Values in decimal.
+PEEK = PRINT PEEK(&HFF80) in BASIC (LDB ,X). LDA = LDA >$FF80 (extended address).
+
+Chip  In the cartridge slot              PEEK  LDA
+1986  nothing                            126   0
+1986  CoCoSDC in a Multi-Pak             126   0
+1986  CoCoSDC straight in the slot       126   8
+1987  nothing                            126   27
+1987  CoCoSDC in a Multi-Pak             126   27
+1987  CoCoSDC straight in the slot       126   27
+
+One machine of each chip. The Multi-Pak is a mini-MPI by Ed Snider.

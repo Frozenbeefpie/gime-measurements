@@ -79,6 +79,8 @@ One line per case, in the order of the table of section 13, for two frames in a 
 
 `M26`: `R00` = register reads. `M01` to `M04` = is the new page used by the next instruction (`Y`), slow and fast. `M08` = block numbers after a write, showing the 128K wrap. `M10` = loops per frame after each speed register (999 = slow, 1998 = fast).
 
+`open_bus.txt` (December 24, 2026): `$FF80` read in two ways, with three setups of the cartridge slot. The `R00` line of `M26` shows the same leftover values, so its `00` on the 1986 is not a register value.
+
 ## Keyboard (`keyboard/`), December 11, 2026
 
 `M23`: value of `$FF92` (`02` = keyboard flag). `K04` = key still held one frame later. `K06` = first reads after a column change, at low (`L`) and high (`R`) speed. `K07`, `K08` = number of IRQ and FIRQ taken while a key is held.
@@ -103,6 +105,7 @@ Resized, without camera metadata.
 | `text_border_1986_1987` | Border colour in 32-column text (December 11) |
 | `ff9c_vdg_graphics_1986_1987` | `$FF9C` in CoCo 1/2 graphics (December 11) |
 | `ff9c_text32_1986_1987` | `$FF9C` in 32-column text (November 16) |
+| `semigraphics_halves_1986_1987` | Semigraphics blocks in 32-column text for nine values of `$FF9C`, enlarged (November 16; `$01`, `$0C`, `$0D` and `$0E`: December 11) |
 | `lines_per_field_1986_1987` | Lines per field changed inside the frame (December 23) |
 | `ff99_bit4_1986_1987` | `$FF99` bit 4 in CoCo 1/2 modes. The lower part is memory after the page (December 23) |
 | `sam_v_colours_1986_1987` | GM 0 to 7 with SAM V = 6 and 7 (December 23) |
