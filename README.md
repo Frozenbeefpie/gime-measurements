@@ -1,6 +1,6 @@
 # Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips
 
-**Luc Dion** - version 1.5, December 24, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
+**Luc Dion** - version 1.6, December 25, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
 
 Since November 4, 2026, I have been measuring the CoCo 3's GIME from the outside: I run test programs on working machines and record what the chip does. The goal is a model of both revisions, 1986 and 1987, accurate enough for an emulator or an FPGA. This note gives the rules that are solid today. It also compares them with the logic now being read from the 1986 die by the [gime-die](https://github.com/brazilofmux/gime-die) project.
 
@@ -19,6 +19,12 @@ The two approaches complete each other. A die shows why a chip behaves as it doe
 - **The picture can start and end on lines the documented settings don't offer**, by changing the lines-per-field bits inside the frame. Both chips do the same (section 13).
 
 The raw reports and a few photos are in this repository: see [`data/README.md`](data/README.md).
+
+**Changes in version 1.6:**
+
+- Section 2, **correction:** HBORD is active for 50 cycles, not 55, and for 34 in the wide modes.
+- Section 3: position of HS in all 32 graphics settings. It follows the width of the dots.
+- Section 3: the same thing seen on the screen, with a border change.
 
 **Changes in version 1.5:**
 
@@ -96,7 +102,15 @@ These rules are the same on both revisions:
 
 - A flag is set by the **rising edge of (source level AND enable bit)**. Enabling VBORD while its level is already active therefore sets the flag immediately.
 - VBORD is a level, not a pulse. In a 192-line, 60 Hz screen it is active from line 235 after FS to line 42 of the next frame.
-- HBORD is active for 55 of the 114 cycles of each line.
+- HBORD is a level too. It is active for part of each 114-cycle line, and the length depends on the mode:
+
+| Mode | Active for | Starts after HS, 1986 | 1987 |
+|---|---|---|---|
+| 256/512 dots, 32/64 columns, CoCo 1/2 text | **50 cycles** | 95 | 94 |
+| 320/640 dots, 40/80 columns | **34 cycles** | 103 | 102 |
+
+**Correction:** versions 1.0 to 1.5 said 55 cycles. My test program enabled HBORD and read the flag 5 cycles later, which made the level look 5 cycles longer. The new test reads after 5 and after 15 cycles, in 41 modes ([1986](data/interrupts/GIMEHB_1986.txt), [1987](data/interrupts/GIMEHB_1987.txt)). In 32 columns the flag is seen at 55 and 65 positions, so the level lasts 50. In the wide modes it is 39 and 49, so 34. With wide dots the count can be one higher. I found the error by comparing with the simulation of both chips published by gime-die, which gives 50 and 34 as well.
+
 - The serial interrupt (EI2) follows `$FF22` bit 0, the serial input. The flag is set when that bit goes from 0 to 1, or when EI2 is enabled while the bit is already 1. Going from 1 to 0 does nothing. Measured with the serial output wired to the input.
 - Reading `$FF92` or `$FF93` returns the flags and clears them. Writing to them keeps flags already set.
 - Turning off the IRQ or FIRQ output (`$FF90` bits 5 and 4) keeps a flag that is already set. The interrupt is taken as soon as the output is turned on again.
@@ -117,6 +131,26 @@ The last rule describes the 6809 more than the GIME. I measured it with the fiel
 | Same width, 128 / 64 dots in 16 colours | 63 / 62 | 52 / 51 |
 
 The coarse 16-colour modes move it by 1 or 2 cycles on both chips. The 8-cycle step in the narrow modes is only on the 1986. Daniel Spears had already published the change by mode on a 1987, in steps of 140 ns, with FS and VBORD fixed ([gime-data](https://github.com/coco-workshop/gime-data)).
+
+**The rule is the width of the dots (new in 1.6).** I measured all 32 graphics settings on both chips. The number of colours doesn't matter by itself:
+
+| Dot width, compared with a 640-dot mode | HS comes later by | `$FF99` bits 4-0, with `$FF98` = `$80` |
+|---|---|---|
+| 1 or 2 | 0 | `$08` `$0C` `$10` `$11` `$14` `$15` `$19`-`$1B` `$1D`-`$1F` |
+| 4 | 1 cycle | `$00` `$04` `$09` `$0D` `$12` `$13` `$16` `$17` |
+| 8 or more | 2 cycles, never more | `$01`-`$03` `$05`-`$07` `$0A` `$0B` `$0E` `$0F` |
+| Impossible settings (1024 or 1280 dots) | 2 cycles | `$18` `$1C` |
+
+Colour depth 11 counts as 16 colours. These are whole cycles, as my test program reads them. gime-die gives the cause: HS goes through two flip-flops that run on the dot clock. Their simulation of the two chips agrees with my reports in all 32 settings and in CoCo 1/2 text.
+
+**Seen on the screen.** When a program changes the border at a fixed time after a sync edge, the change moves against the picture with the dot width. gime-die predicted it, and I measured it on photos of a 1987 on December 24 (`GIMEDOT` program). Distances are in dots of a 640-dot mode, from the 4-colour 640-dot mode `$15`:
+
+| `$FF99` | `$14` | `$04` | `$05` |
+|---|---|---|---|
+| Predicted | +2 | -4 | -12 |
+| Measured, 1987 | +1.3 | -4.2 | -12.1 |
+
+The value for `$14` goes the right way but is too small to be sure. On the 1986 the bar hid the reference mode, so I could only compare `$05` with `$04`: -7.6 measured, -8 predicted.
 
 - FS therefore falls 11 cycles later after HS on the 1986 than on the 1987 in the narrow modes, but only 3 cycles later in the wide ones. FS and VBORD keep the same distance on both chips and in every mode tested.
 - VBORD arrives this many lines after FS, on both revisions:
@@ -442,7 +476,7 @@ I searched public references for earlier work, but not exhaustively. If somethin
 - **Tim Lindner**, [GIME timer tests](https://tlindner.macmess.org/?p=762): writing zero to the timer.
 - **Craig Allsop**: the CT3 video and sync tests, which I also ran on both revisions. They showed that writing to `$FF92` keeps flags already set.
 - **Daniel Spears**, [gime-data](https://github.com/coco-workshop/gime-data): palette marks, HS position by mode, sync width and keyboard edge on the 1987.
-- **The gime-die project** (Stephen Dennis): the logic of the 1986 and, more recently, of the 1987. Its die images are the work of Sean Riddle, Erik Gavriluk and Roger Taylor.
+- **The gime-die project** (Stephen Dennis): the logic of the 1986 and, more recently, of the 1987, and a simulation of both chips, which led to the correction in version 1.6. Its die images are the work of Sean Riddle, Erik Gavriluk and Roger Taylor.
 
 ## License
 
@@ -450,4 +484,4 @@ I searched public references for earlier work, but not exhaustively. If somethin
 
 The equations translated from gime-die keep their own MIT License: see [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
-Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.5, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*
+Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.6, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*

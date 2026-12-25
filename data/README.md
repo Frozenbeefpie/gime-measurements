@@ -28,9 +28,11 @@ The 1987 files also say "GIME 1986 TIMER" in the title. That is the program's na
 
 | File | Content |
 |---|---|
-| `M18` | VBORD level by line (`V1`, `V2`) and HBORD level by cycle (`H1`, `H2`). The first part is a table of instruction timings. |
+| `M18` | VBORD level by line (`V1`, `V2`) and HBORD level by cycle (`H1`, `H2`; the flag is read 5 cycles after enabling, so HBORD looks 5 cycles too long). The first part is a table of instruction timings. |
 | `M20` | Uses the field sync interrupt of the PIA. Is an interrupt lost when `$FF02` is read close to the edge? 1 = taken, 0 = lost |
 | `M21` | Same interrupt. `X`: number of instructions run before the interrupt is taken, for each edge position. Taken at the first instruction end at least 2 cycles after the edge. |
+
+`GIMEHB` (December 25, 2026): HBORD and the position of HS in 41 modes. Each line gives `$FF90`, `$FF98`, `$FF99`; the time from HS to FS in cycles, with a fixed code offset of 49; then two sweeps. `A` reads the flag 5 cycles after HBORD is enabled, `B` 15 cycles after. The digit is the reading at position 0, and the two numbers are the positions where it changes to 1 and back to 0. Real length = length of `A` - 5 = length of `B` - 15. The list is run twice, and both runs are identical on both machines.
 
 `EI2` (December 23, 2026): serial interrupt with the serial output wired to the input (`B92` = `$FF92`, `B93` = `$FF93`). First digit: `$FF22` bit 0 with the output bit at 1. Then eight reads of the flag: two after enabling with the line at 1, two after 1 to 0, two after 0 to 1, one after 1 to 0, one after 0 to 1. Last group: line at 0, then two reads after enabling. The `COUNTS` line, in one file only, is a check of the wire before the test.
 
