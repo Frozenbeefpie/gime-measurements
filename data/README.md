@@ -91,6 +91,12 @@ One line per case, in the order of the table of section 13, for two frames in a 
 
 Oscilloscope screens, 1X probe, 20 MHz limit. `staircase` = palette 0, 16, 32, 48 across the line; `sync` = horizontal sync. The levels in the note come from the traces, not from the scope's automatic figures.
 
+`white` (December 26, 2026): picture and border all white. `1987_rgb_pin_a`, `_b`, `_c`: the three colour pins of the RGB connector, in no particular order. `1987_rgb_vsync`: its vertical sync, 16.75 ms = 263 lines.
+
+## Side borders (`overscan/`), December 26, 2026
+
+Reports of `GIMEOVR`. The first parts list the positions ("phases") where a frame with 8 pulses doesn't have 263 lines, for pulses of 4 and 8 cycles. The tables then give the frame length against the number of lines with a pulse. In the 1986 file the number in brackets is the raw count, in turns of 20 cycles, and `NOT MORE THAN` means that the frame ended before the last pulse, so its length is not known. In the 1987 file `RANGE-1 -1` means that no position changed the frame.
+
 ## Photos (`../photos/`)
 
 Resized, without camera metadata.
@@ -117,3 +123,6 @@ Resized, without camera metadata.
 | `width_pulse_visible_1986` | 64 bytes per row with pulses to 40; 80 bytes per row with later pulses to 40 (December 23) |
 | `composite_bits_1986_1987` | Composite TV, `$FF98` = `$80`, `$A0`, `$90`. Palette: 16 colours per row, 0 to 63. 640 pixels in 2 colours, bytes from top to bottom: `FF AA 55 CC 66 33 99 00` (December 23) |
 | `underline_1987` | Underlined text with `$FF98` bits 2-0 = 4, 5 and 6 (December 23) |
+| `overscan_1987` | Test card, normal and with the side borders open (December 26) |
+| `overscan_1986` | Open lines and moved lines on a 1986 (December 26) |
+| `pmode4_bit4_1986_1987` | `GIMEP4`: PMODE 4, then with `$FF99` bit 4 set (December 25) |

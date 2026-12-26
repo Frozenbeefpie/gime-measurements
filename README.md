@@ -1,6 +1,6 @@
 # Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips
 
-**Luc Dion** - version 1.6, December 25, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
+**Luc Dion** - version 1.7, December 26, 2026 - (C) 2026 Luc Dion - DOI (all versions): [10.5281/zenodo.25545154](https://doi.org/10.5281/zenodo.25545154)
 
 Since November 4, 2026, I have been measuring the CoCo 3's GIME from the outside: I run test programs on working machines and record what the chip does. The goal is a model of both revisions, 1986 and 1987, accurate enough for an emulator or an FPGA. This note gives the rules that are solid today. It also compares them with the logic now being read from the 1986 die by the [gime-die](https://github.com/brazilofmux/gime-die) project.
 
@@ -18,7 +18,15 @@ The two approaches complete each other. A die shows why a chip behaves as it doe
 - **A palette mark lasts one full CPU cycle on the 1986 and about 3/4 of a cycle on the 1987** (section 12). The gime-die project has since found why in the gates of both chips.
 - **The picture can start and end on lines the documented settings don't offer**, by changing the lines-per-field bits inside the frame. Both chips do the same (section 13).
 
+- **A picture can cover both side borders**, by changing the width on every line. On a 1987 it is stable and straight. On a 1986 the frame gets longer instead, but a similar change moves chosen lines 128 dots to the right (section 15).
+
 The raw reports and a few photos are in this repository: see [`data/README.md`](data/README.md).
+
+**Changes in version 1.7:**
+
+- Section 15 is new: pictures in the side borders, on both chips, with the test program [`GIMEOVR`](programs/gimeovr/README.md).
+- Section 11: length of a white line, on composite and RGB.
+- Section 9, **two corrections** in CoCo 1/2 graphics: the colours for GM = 2, 4 and 6 with SAM V = 7, and what PMODE 4 shows when `$FF99` bit 4 is set.
 
 **Changes in version 1.6:**
 
@@ -355,7 +363,7 @@ The graphics rule comes from the end-of-row logic of the 1986 die: a 3-line row 
 | GM | SAM V = 6 | SAM V = 7 |
 |---|---|---|
 | 0 | 4 dots per byte, 4 colours | 4 dots per byte, 4 colours |
-| 2, 4, 6 | 4 dots per byte, 4 colours | 8 dots per byte, 4 colours: colour = 2 x this bit + the bit before it |
+| 2, 4, 6 | 4 dots per byte, 4 colours | 8 dots per byte, 4 colours: colour = 2 x the next bit + this bit (for the last dot of a byte, the next bit counts as 0) |
 | 1, 3, 5 | 4 dots per byte, 2 colours: only the low bit of each pair counts | 8 dots per byte, 2 colours |
 | 7 | 8 dots per byte, 2 colours | 8 dots per byte, 2 colours |
 
@@ -364,7 +372,11 @@ I read these rules from one test pattern (`$1B`), so other bytes could still sho
 **`$FF99` bit 4 in CoCo 1/2 modes** ([photos](photos/ff99_bit4_1986_1987.jpg)), same on both chips:
 
 - 32-column text shows 64 characters per row. Letters lose every other dot. A semigraphics block shows only its left half.
-- PMODE 4 reads 128 bytes per row, and each byte shows only its bit 7. R. Gault had already reported this bit 7 effect on a 1986.
+- PMODE 4: each row moves on by 128 bytes, but only every second byte is shown (bytes 0, 2, 4...), as one wide dot, its bit 7. That makes 64 dots per row. R. Gault had already reported this bit 7 effect on a 1986.
+
+**Corrections (1.7):** versions 1.2 to 1.6 paired the wrong neighbouring dots for a colour (GM = 2, 4, 6 with SAM V = 7), and said that PMODE 4 with bit 4 shows every byte. I found both errors by comparing with the gime-die model. Enlarged photos settle the first one. For the second I wrote a small test, [`GIMEP4`](programs/gimep4/README.md), and ran it on both chips. In its top 48 lines the bytes are `$FF` and `$00` in turn, then `$00` and `$FF`. With bit 4 set, the first band is full and the second is empty, so only the even bytes are shown:
+
+![PMODE 4 stripes, then the same with FF99 bit 4 set: a full band that merges with the border, an empty one, then memory after the page](photos/pmode4_bit4_1986_1987.jpg)
 
 **Other registers in 32-column text:**
 
@@ -399,6 +411,16 @@ Measured on December 22 at the composite jack of one 1986 and one 1987 machine, 
 | End of picture to end of sync | 11.73 us | 11.74 us | |
 
 Equal weights are excluded on both machines. The 16-to-32 step is smaller than 4 : 2 : 1 predicts, mostly on the 1987; I can't explain it yet. The sync ends at the same moment on both chips: the 1987 simply **starts it one count (0.56 us) later**. Daniel Spears had already published a width of 5.04 us on a 1987.
+
+**Length of a white line (new in 1.7).** Measured on December 26 with the picture and the border all white:
+
+| | 1986, composite | 1987, composite | 1987, R, G and B pins |
+|---|---|---|---|
+| White | 52.0 us | 52.0 us | 52.0 us |
+| Blanking | 11.7 us | 11.75 us | 11.7 us |
+| Start of blanking to start of sync | 1.9 us | 2.5 us | |
+
+The error is about 0.2 us. A line is 63.695 us, so white lasts 93 CPU cycles and blanking 21. That is 372 dots of a 320-dot mode, the number gime-die reads in the gates of both chips. A CM-8 monitor shows about 356 of them: it hides about 4 on the left and 12 on the right.
 
 **`$FF98` bits 5 and 4 (new in 1.4).** Photographed on December 23 on a composite TV, the same TV for both machines. The two chips do the same:
 
@@ -462,21 +484,59 @@ The lines below the letters are blank.
 
 ![Underline on a 1987, settings 4, 5 and 6](photos/underline_1987.jpg)
 
+## 15. Pictures in the side borders
+
+**The trick is John Kowalski's (Sock Master).** Long ago he found that switching the width from 320 to 256 dots and back on every line opens the picture into both side borders, but the picture came out scrambled. In December 2026 gime-die explained it from the gates. The picture ends at one exact place in the line, a different one for each width. If the width is wide at the narrow end and narrow at the wide end, both ends are missed, and the picture stays open through the border. They also worked out how to store a straight picture for a 1987, and predicted what a 1986 does. I wrote a test program, [`GIMEOVR`](programs/gimeovr/README.md), and ran it on both chips on December 26.
+
+All of this is in 320 x 192, 16 colours, with 256-byte rows. A **position** is the CPU cycle, in the 114-cycle line, where the write to 256 dots ends. It is counted from the moment the CPU wakes from `SYNC` on FS. The write back to 320 dots comes 4 or 8 cycles later. gime-die's own count is the position + 22, modulo 114.
+
+| | 1986 | 1987 |
+|---|---|---|
+| Positions that open the borders | 76 to 79 (4 cycles), 72 to 79 (8 cycles) | 80 (4 cycles) works; the limits were not measured |
+| Lines per frame with N open lines | **263 + N**: 454 with 191 open lines | **263**, whatever N |
+| Start of each open line | 28 bytes earlier than the line before | Same |
+| Rows during open lines | Stop: the same row is read again | Go on normally |
+| Picture | Too long: it rolls when all lines are open | Stable |
+
+**On a 1987 the picture is usable.** If each row is stored turned by 28 bytes more than the row above, it comes out straight. gime-die's simulation gives 362 good dots per line. My CM-8 shows 350 of them, plus about 6 dots of garbage at the far left, and hides the rest.
+
+![The same test card on a 1987: normal, then with the side borders open](photos/overscan_1987.jpg)
+
+**On a 1986 the start of the picture also counts the lines.** An open line has no start, so it isn't counted and the frame gets one line longer. gime-die had predicted 454 lines with 191 open ones, and that is what I measured. The report gives 263 + N for every N tested: 1, 2, 4, 8, 16, 32, 64, 128 and 191.
+
+**Lines moved to the right, 1986.** The sweep also showed something I didn't expect: at position 111 the frame gets **shorter**. gime-die then found why. The narrow pulse cuts off the start of the picture, a second start comes 128 dots later in the same line, and both are counted. They predicted what the screen would show, and that one cycle earlier the first start would not happen at all, so the line would be counted only once. Photos and reports agree:
+
+| 1986 | Position 110, 4 cycles | Position 111, 4 cycles | Position 111, 8 cycles |
+|---|---|---|---|
+| Lines per frame with N such lines | 263 (tested with N = 8) | 263 - N | 263 - 2N |
+| Where these lines start | 128 dots late | 128 dots late | Not photographed |
+| What they show | The first 192 dots of their own row | Same | |
+| Height of the picture with 16 such lines | 192 | 176 | |
+
+I measured the late start at dot 129, with an error of 1. The frame lengths at position 111 were measured up to N = 64.
+
+So at position 110 a program can move any lines 128 dots to the right on a 1986 and keep a normal, stable picture. On a 1987 the frame stays at 263 lines at every position, but I took no photos at 110 and 111.
+
+![On a 1986: 16 open lines; 16 lines moved at position 111, with bars and with one colour per row; 32 lines moved at position 110](photos/overscan_1986.jpg)
+
+The reports are [`GIMEOVR_V0.2_1986.txt`](data/overscan/GIMEOVR_V0.2_1986.txt) and [`GIMEOVR_V0.1_1987.txt`](data/overscan/GIMEOVR_V0.1_1987.txt).
+
 ## What is not settled
 
 - Row width changes on the 1986 where two or three bits change: the rule of section 5 is deduced from photos and leaves some misses.
 - The position of a palette mark against E and Q.
+- Side borders: the last 12 good dots on the right of a 1987, which my monitor hides, and the picture of a 1987 at positions 110 and 111.
 - Behaviour with a 6309, and with more than 512K.
 
 I searched public references for earlier work, but not exhaustively. If something here was published before, please tell me and I will credit it.
 
 ## Credits
 
-- **John Kowalski (Sock Master)**, [GIME register reference](https://www.cococommunity.net/socks-gime-register-reference/): timer offsets, lines-per-field 10, palette glitches and much more.
+- **John Kowalski (Sock Master)**, [GIME register reference](https://www.cococommunity.net/socks-gime-register-reference/): timer offsets, lines-per-field 10, palette glitches and much more. He also found how to open the side borders (section 15).
 - **Tim Lindner**, [GIME timer tests](https://tlindner.macmess.org/?p=762): writing zero to the timer.
 - **Craig Allsop**: the CT3 video and sync tests, which I also ran on both revisions. They showed that writing to `$FF92` keeps flags already set.
 - **Daniel Spears**, [gime-data](https://github.com/coco-workshop/gime-data): palette marks, HS position by mode, sync width and keyboard edge on the 1987.
-- **The gime-die project** (Stephen Dennis): the logic of the 1986 and, more recently, of the 1987, and a simulation of both chips, which led to the correction in version 1.6. Its die images are the work of Sean Riddle, Erik Gavriluk and Roger Taylor.
+- **The gime-die project** (Stephen Dennis): the logic of the 1986 and, more recently, of the 1987, and a simulation of both chips, which led to the corrections in versions 1.6 and 1.7. The explanation of the side borders and the predictions of section 15 are theirs. Its die images are the work of Sean Riddle, Erik Gavriluk and Roger Taylor.
 
 ## License
 
@@ -484,4 +544,4 @@ I searched public references for earlier work, but not exhaustively. If somethin
 
 The equations translated from gime-die keep their own MIT License: see [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
-Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.6, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*
+Suggested credit: *Luc Dion, "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips", version 1.7, 2026, https://doi.org/10.5281/zenodo.25545154, CC BY 4.0.*
