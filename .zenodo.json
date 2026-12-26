@@ -1,7 +1,7 @@
 {
   "title": "Tandy GIME (TCC1014) timing, measured on working 1986 and 1987 chips",
   "upload_type": "dataset",
-  "description": "<p>Timing of the Tandy Color Computer 3 GIME chip (TCC1014), measured on working 1986 and 1987 machines: timer, interrupts, frame timing, video register latching, picture height changed inside a frame, row-address faults of both revisions, CPU speed switch, CoCo 1/2 modes, palette access marks, keyboard interrupt and composite video output. Includes raw reports, photos, oscilloscope captures and a comparison with the 1986 die logic published by the gime-die project.</p>",
+  "description": "<p>Timing of the Tandy Color Computer 3 GIME chip (TCC1014), measured on working 1986 and 1987 machines: timer, interrupts, frame timing, video register latching, picture height changed inside a frame, row-address faults of both revisions, row width changes inside a line, CPU speed switch, CoCo 1/2 modes, pictures in the side borders, palette access marks, keyboard and serial interrupts, text blink and composite video output. Includes raw reports, photos, oscilloscope captures, the GIMETORT, GIMEOVR and GIMEP4 test programs with their sources, and a comparison with the 1986 die logic published by the gime-die project.</p>",
   "creators": [{"name": "Dion, Luc"}],
   "access_right": "open",
   "license": "cc-by-4.0",
