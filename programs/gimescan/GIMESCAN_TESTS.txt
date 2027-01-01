@@ -1,0 +1,138 @@
+GIMESCAN V0.8.1 - what each test does   (C) 2026 Luc Dion
+
+The names are the same as in GIMESCOR. FAST = 1.79 MHz, SLOW = 0.89 MHz. The same letter can be used in
+two groups: look at the group title. The values are described in the order of GIMESCAN_REFERENCE.txt.
+
+CPU 6809  (the bytes of the instruction, in hexadecimal; some are run with several register values)
+  C = undocumented opcodes, T = TFR/EXG with mixed sizes or undefined registers, F = undefined or
+  unaffected flags, D = does this instruction read $FF02 and clear the PIA0 field sync flag?
+  Values: the bytes, ":", then the registers after the instruction: A B DP X CC, then M (the byte at $5F40,
+  or $FF03 for the D tests), then the two bytes after the first byte of the instruction (some of these
+  opcodes write into the program itself).
+  C01 01 40               C02 02 40               C03 02 40               C04 05 40
+  C05 0B 40               C06 41                  C07 42                  C08 42
+  C09 45                  C10 4B                  C11 4E                  C12 51
+  C13 52                  C14 52                  C15 55                  C16 5B
+  C17 5E                  C18 61 84               C19 62 84               C20 65 84
+  C21 6B 84               C22 71 5F 40            C23 72 5F 40            C24 75 5F 40
+  C25 7B 5F 40            C26 87 77               C27 8F 12 34            C28 C7 77
+  C29 CF 12 34            C30 18 12 12            C31 18 12 12            C32 1B 12
+  C33 38 FE               C34 10 86 12 12 12      C35 11 86 12 12 12      C36 10 11 86 12 12 12
+  C37 10 12               C38 10 4C               C39 11 4C               C40 0B 40
+  C41 0B 40               C42 0B 40               C43 4B                  C44 4B
+  C45 5B                  C46 18 12 12            C47 18 12 12            C48 18 12 12
+  C49 18 12 12            C50 18 12 12            C51 87 77               C52 8F 12 34
+  C53 CF 12 34            T01 1F 81               T02 1F 91               T03 1F 18
+  T04 1F 19               T05 1F A1               T06 1F B1               T07 1E 81
+  T08 1E 18               T09 1F 1A               T10 1F 1B               T11 1F 61
+  T12 1F 71               T13 1F E8               T14 1F F9               T15 1E 8B
+  T16 1E B1               T17 1F 89               T18 1F 01               F01 80 01
+  F02 80 01               F03 81 01               F04 82 00               F05 40
+  F06 40                  F07 48                  F08 48                  F09 47
+  F10 44                  F11 19                  F12 19                  F13 19
+  F14 3D                  F15 1D                  F16 3A                  F17 C3 00 01
+  F18 19                  F19 19                  F20 19                  F21 19
+  D01 12                  D02 B6 FF 02            D03 B7 FF 02            D04 F7 FF 02
+  D05 7F FF 02            D06 7D FF 02            D07 73 FF 02            D08 FC FF 01
+  D09 BE FF 01            D10 BC FF 01            D11 FC FF 02            D12 B6 FF 03
+  D13 B5 FF 02            D14 A6 84               D15 6D 84               D16 A7 84
+  D17 B6 FF 06            D18 B6 FF 0A            D19 B6 FF 1E            D20 B6 FF 00
+
+MEMORY AND REGISTERS
+  R00 read $FF90, $FF91 and $FFA0-$FFA7       M01 STA $FFA5 moves the page the code runs in
+  M02 same with STD $FFA4                     M03 same with the task bit of $FF91
+  M04 STA $FFA5 then a data read              M05 MMU off
+  M06 the four ROM modes, and RAM mode        M07 constant page $FE00
+  M08 RAM size and block aliases              M09 MMU registers read back
+  M10 speed switches $FFD6-$FFD9
+  R00 accepts any value for $FF90 and $FF91: on a real 1986 it depends on what is plugged in.
+  M06 depends on the cartridge: it expects a disk controller ROM or a CoCoSDC.
+
+LINES PER FRAME
+  Values: 4 runs of 2 numbers, in hexadecimal, each counting loops of 16 fast cycles: from field sync to
+  VBORD (after a wait of 20 lines), then from VBORD to field sync. 0000 = nothing came in time.
+  L00-L03 time between field sync and VBORD for the four values of $FF99 bits 6-5
+
+INTERRUPT TIMING  (F = fast, S = slow)
+  At both speeds, the CPU waits with SYNC for the field sync edge, then runs a known series of instructions so
+  that the NEXT edge falls on a chosen cycle. 00: number of cycles at which $FF03 first shows the flag.
+  01-02: one character per cycle = how many instructions were run before the IRQ was taken (0-9, A-Z).
+  04-15: one character per cycle, 1 = the BASIC clock tick was counted, 0 = it was lost.
+  In these lines, "FROM CHARACTER 43" is therefore cycle 42, plus the number at the start of the line.
+  00 position of the field sync flag          01-02 instruction after which the IRQ is taken
+  03 control                                  04-15 is the clock tick lost during a keyboard scan?
+
+SPEED, VBORD AND HBORD
+  Bnn: number of times a loop holding the instruction 8 times fits in a frame, slow then fast. A smaller
+  number than the reference means that the instruction is too slow.
+  V1 V2: one character per line after field sync, 280 lines. The VBORD interrupt is enabled on that line
+  and $FF92 read just after: 1 = flag already set. H1 H2: same for HBORD, one character per fast cycle
+  after the HSYNC edge, 256 cycles. In 1 the flag is cleared well before, in 2 just before enabling it.
+  V1 V2 VBORD flag over a frame               H1 H2 HBORD flag over a line
+  B01-B87 duration of an instruction, B88-B90 cost of an interrupt:
+  B01 NOP                 B02 LDA #               B03 LDA <               B04 LDA >
+  B05 STA <               B06 STA >               B07 LDD #               B08 LDD <
+  B09 STD <               B10 LDX <               B11 LDU >               B12 STX <
+  B13 STY <               B14 CMPY #              B15 CMPU #              B16 CMPX #
+  B17 CMPX <              B18 ADDD #              B19 SUBD <              B20 ADDA <
+  B21 ADCA >              B22 ANDA ,U             B23 LDA ,U              B24 LDA ,U+
+  B25 LDA ,U++            B26 LDA ,-U             B27 LDA ,--U            B28 LDA 5,U
+  B29 LDA 100,U           B30 LDA 1000,U          B31 LDB A,U             B32 LDA B,U
+  B33 LEAX D,U            B34 LDA [,U]            B35 LDA [5,U]           B36 LDA [1000,U]
+  B37 LDA [>]             B38 LDA 5,PC            B39 LDA 1000,PC         B40 LDA ,X
+  B41 LDA ,S              B42 LEAX 1,X            B43 LEAU 1,U            B44 INC <
+  B45 INC >               B46 INC ,U              B47 ASL <               B48 ROR >
+  B49 NEG <               B50 COM <               B51 CLR <               B52 TST <
+  B53 TST >               B54 CLRA                B55 LSRA                B56 ROLB
+  B57 ABX                 B58 MUL                 B59 SEX                 B60 DAA
+  B61 TFR X,U             B62 TFR A,B             B63 EXG X,U             B64 EXG A,B
+  B65 ANDCC               B66 ORCC                B67 PSHS/PULS A         B68 PSHS/PULS 8
+  B69 PSHU/PULU A         B70 BRA                 B71 BRN                 B72 LBRA
+  B73 LBRN                B74 BNE TAKEN           B75 BEQ NOT TAKEN       B76 LBNE TAKEN
+  B77 LBEQ NOT TAKEN      B78 BSR/RTS             B79 LBSR/RTS            B80 JSR </RTS
+  B81 JSR >/RTS           B82 JSR ,X/RTS          B83 JMP >               B84 SWI/RTI
+  B85 LDA >$FF00          B86 LDA >$FF22          B87 LDA >$FFA3          B88 IRQ PIA HS
+  B89 FIRQ GIME HBORD     B90 IRQ GIME HBORD
+
+FRAMES, IRQ AND KEYBOARD
+  K01: loops of 15 cycles per frame over 600 frames: shortest, longest, and total in hexadecimal.
+  K02 K03: ticks of the BASIC clock. K04: OR and AND of 2000 reads of $FF00, with $FF02 = 00, then FF.
+  K01 length of the frames                    K02 BASIC clock during a fixed loop
+  K03 BASIC clock during keyboard scans       K04 bits read at $FF00
+
+INTERRUPT WINDOWS  (F = fast, S = slow)
+  One character per position of the read, from 8 cycles before the flag to 55 after. 1 = the IRQ was taken,
+  0 = it was lost because $FF02 was read first. In 01, 1 = $FF03 shows the flag.
+  K05 K07: clock ticks / VBORD interrupts counted at the same time, slow then fast.
+  00 position of the field sync flag          01 flag read with $FF03
+  02-07 is the IRQ lost when $FF02 is read at that moment (LDA, TST, ROL, twice)?
+  K05 clock and VBORD count, keyboard scans   K07 same with a loop that does not read $FF02
+
+GIME TIMER
+  Z tests: F0 or S0 = fast or slow; then the cycle of the write, counted from the HSYNC edge; then Z0 or
+  Z0N; then the result. "-97:#180" = 180 positions from cycle -97, all "#". "#" = the flag was seen,
+  "." = it was not. Z0N (Z001-Z028): the flag is not cleared after the write. Z0 (Z029-Z049): it is
+  cleared just after, so only a later one is seen.
+  R000-R005 position of HSYNC, HBORD and reads in a line
+  Z001-Z049 zero written to the timer at different moments of a line: is the timer flag set, and when?
+  (Z001-Z014 and Z029-Z049 fast, Z015-Z028 slow)
+
+TIMER RULES  (new in V0.8, full scan only)
+  Same method as GIME TIMER. FAST or SLOW = speed of the processor; then the value written in the timer; then the cycle of
+  the write, counted from the HSYNC edge; then the kind of write; then the result: "-63:.50#130" = from cycle -63, the flag
+  is not seen at 50 positions, then seen at 130. A name that begins with T uses the 279 ns clock (one position more or less
+  is accepted), the others use HSYNC. STD = $FF94-$FF95 written together. P94 = $FF94 only. RS95, RD94, RSTD = the timer is
+  running, then $FF95, $FF94 or both are written. PER86, PER87 = periodic flags. AB = $FF95 then $FF94. XP = write near the
+  end of a count. Z0 = zero written.
+
+HBORD, FRAMES AND FIELD SYNC  (new in V0.8, full scan only)
+  Hnn   the values of $FF90, $FF98 and $FF99 (6 digits), then the position of the field sync edge in the line, then
+        A0 and B0: HBORD flag read 5 and 15 cycles after it is enabled. 0 = not set when the enabling is done at delay 0,
+        then the delays where the result changes. All in fast cycles, in decimal, after the HSYNC edge plus a fixed time.
+  Fnn   60 or 50 Hz, height of the picture, shortest and longest frame in lines (32 frames), then the fewest and the most lines
+        with field sync low. A real CoCo 3 always has 263 lines at 60 Hz and 314 at 50 Hz, on both GIMEs.
+  Snn   the same in the CoCo 1/2 modes: $FF22, SAM mode, then the 4 numbers.
+  At the end, the report gives the length of the frame when the width changes at the end of 8 lines. INFORMATION ONLY: it is
+  never counted as an error. Two 1986 and two 1987 machines have been measured: the two of the same year give the same lengths.
+  The width trick is John Kowalski's (Sock Master); the gime-die project explained it from the chip itself. See section 15 of
+  gime-measurements.
